@@ -179,7 +179,7 @@ function galina(x, y, S) {
 }
 function listPaper(x, y, wave) {
   X.save(); X.translate(x, y); X.rotate(Math.sin(wave) * .12);
-  rr(-50, -70, 100, 120, 4); fillStroke('#fffdf3');
+  rr(-62, -70, 124, 120, 4); fillStroke('#fffdf3');
   X.fillStyle = '#1d1d24'; X.font = 'bold 20px DejaVu Sans'; X.textAlign = 'center';
   X.fillText('ХЛЕБ', 0, -36); X.fillText('МОЛОКО', 0, -8); X.fillText('ЯЙЦА', 0, 20);
   X.restore();
@@ -245,21 +245,21 @@ function contraption(cx, S, t, o = {}) {
     for (const hy of [by - 30, by - 120]) { X.beginPath(); X.moveTo(-76, hy); X.lineTo(56, hy); X.stroke(); }
     ell(-10, by - 150, 60, 12); fillStroke(s >= 3 ? '#6fb3e0' : '#4a6f8a', stroke(), 3);
   });
+  // lid (scene 11+)
+  withPart(11, S, () => {
+    X.beginPath(); X.moveTo(-76, by - 146); X.quadraticCurveTo(-10, by - 175, 56, by - 146); X.lineTo(56, by - 140); X.lineTo(-76, by - 140); X.closePath(); fillStroke('#7a8794', stroke());
+  });
   // driver head in barrel (scene 4+, but in scene 13 too)
   if (s >= 4) {
     const cough = s === 4 && S.p > .45;
     const hx = -10 + (cough ? Math.sin(t * 40) * 3 : 0);
-    mikhHead(hx, by - 178, { closed: cough, mouth: cough || s === 9, surprised: s === 9 || s === 6, glassesUp: s === 13 && S.p > .55 ? 6 * Math.sin((S.p - .55) * 20) : 0, tilt: o.headTilt || 0 });
+    mikhHead(hx, by - 178, { closed: cough, mouth: cough || s === 9, surprised: s === 9 || s === 6 || (s === 13 && S.p > .5), surprisedEnd: 0, glassesUp: s === 13 && S.p > .55 ? 6 * Math.sin((S.p - .55) * 20) : 0, tilt: o.headTilt || 0 });
     // steam above water
     if (s >= 4 && s < 11) for (let i = 0; i < 3; i++) {
       const ph = (t * .6 + i / 3) % 1; X.globalAlpha = (1 - ph) * .5;
       circ(-50 + i * 40 + Math.sin(t * 2 + i) * 8, by - 160 - ph * 90, 12 + ph * 14); X.fillStyle = '#fff'; X.fill(); X.globalAlpha = 1;
     }
   }
-  // lid (scene 11+)
-  withPart(11, S, () => {
-    X.beginPath(); X.moveTo(-76, by - 146); X.quadraticCurveTo(-10, by - 175, 56, by - 146); X.lineTo(56, by - 140); X.lineTo(-76, by - 140); X.closePath(); fillStroke('#7a8794', stroke());
-  });
   // steering + brake (scene 10+)
   withPart(10, S, () => {
     X.strokeStyle = stroke(); X.lineWidth = 7;
@@ -306,25 +306,25 @@ function contraptionX(S) {
   if (S.s === 10) return HOME + 650 + ease(clamp(S.p * 3)) * 40;
   if (S.s === 11) return HOME + 690 + Math.sin(S.p * Math.PI) * 60;
   if (S.s === 12) return HOME + 690 + ease(S.p) * 900;
-  return 250;
+  return 200;
 }
 function camFor(S) {
   // returns {x, y, z}: world point shown at screen (360, 760)
   const cx = contraptionX(S);
   switch (S.s) {
     case 1: return { x: 330 + S.p * 60, y: 700, z: .82 };
-    case 2: return { x: HOME, y: 760, z: 1.05 };
-    case 3: return { x: HOME, y: 720, z: 1.25 };
+    case 2: return { x: HOME + 30, y: 760, z: 1.05 };
+    case 3: return { x: HOME + 30, y: 720, z: 1.2 };
     case 4: return { x: HOME - 10, y: 640, z: 1.35 };
     case 5: return { x: HOME + 20, y: 560, z: 1.0 };
     case 6: return { x: HOME + 60, y: 820, z: 1.3 };
     case 7: return { x: HOME, y: 820, z: 1.15 };
     case 8: return { x: HOME - 80, y: 760, z: 1.15 };
-    case 9: return { x: cx + 120, y: 700, z: .9 };
+    case 9: return { x: cx + 130, y: 720, z: 1.1 };
     case 10: return { x: cx + 60, y: 640, z: 1.25 };
     case 11: return { x: cx, y: 660, z: 1.1 };
     case 12: return { x: cx, y: 700, z: .95 };
-    default: return { x: 60, y: 720, z: .95 };
+    default: return { x: 40, y: 700, z: 1.0 };
   }
 }
 let prevCam = null;
@@ -359,6 +359,7 @@ function render(t) {
   house(-260, 420, 300, '#9a6a45', '#5a6f86', { chimney: true });
   // Galina window
   window_(-180, GY - 250, (x, y) => { if (S.s === 13) { galina(x, y + 4, S); } });
+  if (S.s === 13) listPaper(-132, GY - 75, t * 4);
   window_(10, GY - 250);
   // porch
   rr(160, GY - 60, 120, 60, 4); fillStroke('#8a5a36'); rr(170, GY - 90, 100, 30, 4); fillStroke('#8a5a36');
@@ -368,7 +369,7 @@ function render(t) {
   window_(1150, GY - 230, (x, y) => tolik(x, y, S, t));
   window_(1300, GY - 230);
   if (S.s === 9 && S.p > .5) { // falling cup
-    const fp = clamp((S.p - .5) * 3); rr(1215, GY - 120 + fp * 110, 22, 24, 4); fillStroke('#fff');
+    const fp = clamp((S.p - .5) * 3); rr(1200, GY - 130 + fp * 120, 34, 38, 5); fillStroke('#fff'); X.fillStyle = '#d63b3b'; X.font = 'bold 60px DejaVu Sans'; X.fillText('!', 1190, GY - 270);
   }
   fence(1500, 1700);
   banya(2050, 1.2);
@@ -387,11 +388,11 @@ function render(t) {
     // little banya drawn within bubble
     X.save(); X.translate(430, GY - 470); X.scale(.6, .6); X.translate(-430, -GY); banya(430, 1); X.restore();
     // distance arrow
-    if (S.p > .45) { arrow(300, GY + 60, 400 * ease(clamp((S.p - .45) * 3)), 0, '#1f5eff', 6); X.fillStyle = '#1f5eff'; X.font = 'bold 30px DejaVu Sans'; X.fillText('ДАЛЕКО!', 420, GY + 110); }
+    if (S.p > .45) { arrow(290, GY - 130, 330 * ease(clamp((S.p - .45) * 3)), 0, '#1f5eff', 8); X.fillStyle = '#1f5eff'; X.font = 'bold 40px DejaVu Sans'; X.fillText('ДАЛЕКО!', 360, GY - 155); }
   } else if (S.s <= 3) {
     contraption(HOME, S, t);
     const work = Math.sin(t * 10) * .5;
-    mikhBody(HOME + 230, GY, { arm: .5 + work * .5 });
+    mikhBody(HOME + 185, GY, { arm: .5 + work * .5 });
     if (S.s === 3) { X.fillStyle = '#1f5eff'; X.font = 'bold 34px DejaVu Sans'; X.fillText('❄  ХОЛОДНАЯ', HOME - 140, GY - 420 + (S.p > .5 ? -400 : 0)); }
   } else {
     const cx = contraptionX(S);
@@ -402,13 +403,17 @@ function render(t) {
     // snow in front of sinking wheel
     if (S.s === 6) { ell(HOME + 100, GY + 8, 70, 18 + sink * .4); X.fillStyle = '#f7fbff'; X.fill(); }
     // smoke: scene 4 into face; scene 5+ out of pipe
-    if (S.s === 4) smoke(cx + 40, GY - 150, -60, -170, t, 7, true);
+    if (S.s === 4) {
+      for (let i = 0; i < 10; i++) { const ph = (t * 1.1 + i / 10) % 1; X.globalAlpha = Math.min(1, (1 - ph) * 1.3) * .9;
+        circ(cx - 7 + Math.sin(t * 4 + i) * 22 * ph, GY - 150 - ph * 230, 16 + ph * 34); X.fillStyle = '#4a4d53'; X.fill(); }
+      X.globalAlpha = 1;
+      if (S.p > .45) { X.save(); X.fillStyle = '#1d1d24'; X.font = 'bold 34px DejaVu Sans'; X.textAlign = 'center'; X.fillText('КХЕ-КХЕ!', cx - 10, GY - 455 + Math.sin(t * 20) * 4); X.restore(); } }
     if (S.s >= 5) {
       const top = r.by - 252;
       smoke(cx + 65, GY + top - 10, (S.s >= 9 && S.s <= 12 ? -160 : 30), -200, t, 6, true);
       if (S.s === 5 && S.p > .4) for (let i = 0; i < 3; i++) arrow(cx + 140 + i * 30, GY + top + 60, 0, -110 - 20 * Math.sin(t * 6 + i), ORANGE, 6);
     }
-    if (S.s === 4) cat(HOME - 200 - ease(clamp((S.p - .3) * 2)) * 600, GY, S.p > .3, t);
+    if (S.s === 4) cat(HOME - 120 - ease(clamp((S.p - .3) * 2)) * 600, GY, S.p > .3, t);
     else if (S.s < 9 || S.s === 13) cat(HOME - 300, GY, false, t);
     // pressure arrows on skis
     if (S.s === 7 && S.p > .35) for (let i = 0; i < 6; i++) arrow(HOME - 170 + i * 60, GY - 70, 0, 50, '#3a8dde', 5);

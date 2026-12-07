@@ -11,87 +11,87 @@ Style: T,DejaVu Sans,46,&H00FFFFFF,&H00000000,&H64000000,1,4,0,8,90
 [Events]
 Format: Layer, Start, End, Style, Text
 Dialogue: 0,0:00:00.00,0:00:03.50,T,{\fad(0,400)}МИХАЙЛОВИЧ\N{\c&H1F8AFF&}БАНЯ НА КОЛЁСАХ
-Dialogue: 0,0:00:00.60,0:00:01.25,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}МИХАЙЛОВИЧ{\c&HFFFFFF&}
-Dialogue: 0,0:00:01.25,0:00:01.61,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ХОТЕЛ
-Dialogue: 0,0:00:01.61,0:00:02.43,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ПОПАРИТЬСЯ{\c&HFFFFFF&}
-Dialogue: 0,0:00:02.43,0:00:02.91,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НО {\c&H1F8AFF&}БАНЯ{\c&HFFFFFF&}
-Dialogue: 0,0:00:02.91,0:00:03.38,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}В КОНЦЕ
+Dialogue: 0,0:00:00.00,0:00:01.20,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}МИХАЙЛОВИЧ{\c&HFFFFFF&}
+Dialogue: 0,0:00:01.20,0:00:01.46,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ХОТЕЛ
+Dialogue: 0,0:00:01.46,0:00:02.26,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ПОПАРИТЬСЯ{\c&HFFFFFF&}
+Dialogue: 0,0:00:02.26,0:00:02.70,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НО {\c&H1F8AFF&}БАНЯ{\c&HFFFFFF&}
+Dialogue: 0,0:00:02.70,0:00:03.38,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}В КОНЦЕ
 Dialogue: 0,0:00:03.38,0:00:04.03,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ОГОРОДА
 Dialogue: 0,0:00:04.03,0:00:04.45,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}А ИДТИ
-Dialogue: 0,0:00:04.45,0:00:05.37,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ЛЕНЬ{\c&HFFFFFF&}
-Dialogue: 0,0:00:05.37,0:00:05.84,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЭТОМУ
-Dialogue: 0,0:00:05.84,0:00:06.42,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ОН СТАВИТ
-Dialogue: 0,0:00:06.42,0:00:06.95,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ЖЕЛЕЗНУЮ
-Dialogue: 0,0:00:06.95,0:00:07.30,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}БОЧКУ{\c&HFFFFFF&}
-Dialogue: 0,0:00:07.30,0:00:07.94,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НА САДОВУЮ
-Dialogue: 0,0:00:07.94,0:00:08.92,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ТАЧКУ{\c&HFFFFFF&}
-Dialogue: 0,0:00:08.92,0:00:09.36,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НО ВОДА
-Dialogue: 0,0:00:09.36,0:00:10.03,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ХОЛОДНАЯ{\c&HFFFFFF&}
-Dialogue: 0,0:00:10.03,0:00:10.48,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЭТОМУ
-Dialogue: 0,0:00:10.48,0:00:10.81,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}СНИЗУ
-Dialogue: 0,0:00:10.81,0:00:11.42,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЯВЛЯЕТСЯ
-Dialogue: 0,0:00:11.42,0:00:12.87,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ПЕЧКА-БУРЖУЙКА{\c&HFFFFFF&}
-Dialogue: 0,0:00:12.87,0:00:13.30,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТЕПЕРЬ
-Dialogue: 0,0:00:13.30,0:00:13.61,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ВОДА
-Dialogue: 0,0:00:13.61,0:00:14.28,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ГОРЯЧАЯ{\c&HFFFFFF&}
-Dialogue: 0,0:00:14.28,0:00:14.71,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТОЛЬКО
-Dialogue: 0,0:00:14.71,0:00:15.26,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ДЫМ{\c&HFFFFFF&} ИДЁТ
-Dialogue: 0,0:00:15.26,0:00:15.63,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПРЯМО
-Dialogue: 0,0:00:15.63,0:00:16.69,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}В {\c&H1F8AFF&}ЛИЦО{\c&HFFFFFF&}
-Dialogue: 0,0:00:16.69,0:00:17.20,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЭТОМУ
-Dialogue: 0,0:00:17.20,0:00:17.91,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}МИХАЙЛОВИЧ{\c&HFFFFFF&}
-Dialogue: 0,0:00:17.91,0:00:18.42,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ВЫВОДИТ
-Dialogue: 0,0:00:18.42,0:00:18.80,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ТРУБУ{\c&HFFFFFF&}
-Dialogue: 0,0:00:18.80,0:00:19.38,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ВВЕРХ
-Dialogue: 0,0:00:19.38,0:00:19.89,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ГОРЯЧИЙ
-Dialogue: 0,0:00:19.89,0:00:20.53,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ДЫМ{\c&HFFFFFF&} ЛЕГЧЕ
-Dialogue: 0,0:00:20.53,0:00:21.04,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ВОЗДУХА
-Dialogue: 0,0:00:21.04,0:00:21.62,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}И УХОДИТ
-Dialogue: 0,0:00:21.62,0:00:22.70,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}САМ НО
-Dialogue: 0,0:00:22.70,0:00:23.07,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТАЧКА
-Dialogue: 0,0:00:23.07,0:00:23.94,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПРОВАЛИВАЕТСЯ
-Dialogue: 0,0:00:23.94,0:00:25.01,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}В {\c&H1F8AFF&}СНЕГ{\c&HFFFFFF&}
-Dialogue: 0,0:00:25.01,0:00:25.45,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЭТОМУ
-Dialogue: 0,0:00:25.45,0:00:25.84,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}КОЛЕСО
-Dialogue: 0,0:00:25.84,0:00:26.34,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}МЕНЯЕТСЯ
-Dialogue: 0,0:00:26.34,0:00:26.96,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НА ШИРОКИЕ
-Dialogue: 0,0:00:26.96,0:00:27.40,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ЛЫЖИ{\c&HFFFFFF&}
+Dialogue: 0,0:00:04.45,0:00:05.15,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ЛЕНЬ{\c&HFFFFFF&}
+Dialogue: 0,0:00:05.28,0:00:05.74,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЭТОМУ
+Dialogue: 0,0:00:05.74,0:00:06.44,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ОН СТАВИТ
+Dialogue: 0,0:00:06.44,0:00:06.92,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ЖЕЛЕЗНУЮ
+Dialogue: 0,0:00:06.92,0:00:07.30,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}БОЧКУ{\c&HFFFFFF&}
+Dialogue: 0,0:00:07.30,0:00:08.04,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НА САДОВУЮ
+Dialogue: 0,0:00:08.04,0:00:08.74,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ТАЧКУ{\c&HFFFFFF&}
+Dialogue: 0,0:00:08.84,0:00:09.40,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НО ВОДА
+Dialogue: 0,0:00:09.40,0:00:10.26,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ХОЛОДНАЯ{\c&HFFFFFF&}
+Dialogue: 0,0:00:10.26,0:00:10.56,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЭТОМУ
+Dialogue: 0,0:00:10.56,0:00:10.98,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}СНИЗУ
+Dialogue: 0,0:00:10.98,0:00:11.50,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЯВЛЯЕТСЯ
+Dialogue: 0,0:00:11.50,0:00:12.20,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ПЕЧКА-БУРЖУЙКА{\c&HFFFFFF&}
+Dialogue: 0,0:00:12.86,0:00:13.12,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТЕПЕРЬ
+Dialogue: 0,0:00:13.12,0:00:13.60,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ВОДА
+Dialogue: 0,0:00:13.60,0:00:14.34,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ГОРЯЧАЯ{\c&HFFFFFF&}
+Dialogue: 0,0:00:14.34,0:00:14.62,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТОЛЬКО
+Dialogue: 0,0:00:14.62,0:00:15.26,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ДЫМ{\c&HFFFFFF&} ИДЁТ
+Dialogue: 0,0:00:15.26,0:00:15.58,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПРЯМО
+Dialogue: 0,0:00:15.58,0:00:16.52,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}В {\c&H1F8AFF&}ЛИЦО{\c&HFFFFFF&}
+Dialogue: 0,0:00:16.54,0:00:17.02,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЭТОМУ
+Dialogue: 0,0:00:17.02,0:00:17.90,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}МИХАЙЛОВИЧ{\c&HFFFFFF&}
+Dialogue: 0,0:00:17.90,0:00:18.48,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ВЫВОДИТ
+Dialogue: 0,0:00:18.48,0:00:18.86,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ТРУБУ{\c&HFFFFFF&}
+Dialogue: 0,0:00:18.86,0:00:19.58,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ВВЕРХ
+Dialogue: 0,0:00:19.58,0:00:20.06,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ГОРЯЧИЙ
+Dialogue: 0,0:00:20.06,0:00:20.76,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ДЫМ{\c&HFFFFFF&} ЛЕГЧЕ
+Dialogue: 0,0:00:20.76,0:00:21.14,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ВОЗДУХА
+Dialogue: 0,0:00:21.14,0:00:21.68,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}И УХОДИТ
+Dialogue: 0,0:00:21.68,0:00:22.38,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}САМ
+Dialogue: 0,0:00:22.38,0:00:23.00,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НО ТАЧКА
+Dialogue: 0,0:00:23.00,0:00:23.76,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПРОВАЛИВАЕТСЯ
+Dialogue: 0,0:00:23.76,0:00:24.74,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}В {\c&H1F8AFF&}СНЕГ{\c&HFFFFFF&}
+Dialogue: 0,0:00:24.94,0:00:25.36,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЭТОМУ
+Dialogue: 0,0:00:25.36,0:00:25.80,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}КОЛЕСО
+Dialogue: 0,0:00:25.80,0:00:26.32,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}МЕНЯЕТСЯ
+Dialogue: 0,0:00:26.32,0:00:27.02,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НА ШИРОКИЕ
+Dialogue: 0,0:00:27.02,0:00:27.40,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ЛЫЖИ{\c&HFFFFFF&}
 Dialogue: 0,0:00:27.40,0:00:28.46,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ВЕС РАСПРЕДЕЛЯЕТСЯ
-Dialogue: 0,0:00:28.46,0:00:29.07,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПО БОЛЬШЕЙ
-Dialogue: 0,0:00:29.07,0:00:30.14,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ПЛОЩАДИ{\c&HFFFFFF&}
-Dialogue: 0,0:00:30.14,0:00:30.57,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТОЛКАТЬ
-Dialogue: 0,0:00:30.57,0:00:30.89,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}БОЧКУ{\c&HFFFFFF&}
-Dialogue: 0,0:00:30.89,0:00:31.43,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТЯЖЕЛО
-Dialogue: 0,0:00:31.43,0:00:31.87,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЭТОМУ
-Dialogue: 0,0:00:31.87,0:00:32.19,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}СЗАДИ
-Dialogue: 0,0:00:32.19,0:00:32.79,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЯВЛЯЕТСЯ
-Dialogue: 0,0:00:32.79,0:00:33.11,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}МОТОР{\c&HFFFFFF&}
-Dialogue: 0,0:00:33.11,0:00:34.43,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ОТ {\c&H1F8AFF&}БЕНЗОПИЛЫ{\c&HFFFFFF&}
-Dialogue: 0,0:00:34.43,0:00:34.72,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}БАНЯ
-Dialogue: 0,0:00:34.72,0:00:35.35,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ПОЕХАЛА{\c&HFFFFFF&}
-Dialogue: 0,0:00:35.35,0:00:35.70,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПРЯМО
-Dialogue: 0,0:00:35.70,0:00:36.22,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}К СОСЕДУ
-Dialogue: 0,0:00:36.22,0:00:37.24,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ТОЛИКУ{\c&HFFFFFF&}
-Dialogue: 0,0:00:37.24,0:00:37.70,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЭТОМУ
-Dialogue: 0,0:00:37.70,0:00:38.34,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЯВЛЯЮТСЯ
-Dialogue: 0,0:00:38.34,0:00:38.62,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}РУЛЬ{\c&HFFFFFF&}
-Dialogue: 0,0:00:38.62,0:00:39.76,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}И {\c&H1F8AFF&}ТОРМОЗ{\c&HFFFFFF&}
-Dialogue: 0,0:00:39.76,0:00:40.50,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НА ПОВОРОТАХ
-Dialogue: 0,0:00:40.50,0:00:40.79,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ВОДА
-Dialogue: 0,0:00:40.79,0:00:41.81,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ВЫПЛЁСКИВАЕТСЯ{\c&HFFFFFF&}
-Dialogue: 0,0:00:41.81,0:00:42.44,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}МИХАЙЛОВИЧ{\c&HFFFFFF&}
-Dialogue: 0,0:00:42.44,0:00:42.84,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}СТАВИТ
-Dialogue: 0,0:00:42.84,0:00:43.23,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}КРЫШКУ{\c&HFFFFFF&}
-Dialogue: 0,0:00:43.23,0:00:44.47,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}И {\c&H1F8AFF&}ПРУЖИНЫ{\c&HFFFFFF&}
-Dialogue: 0,0:00:44.87,0:00:45.72,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ПОЗДРАВЛЯЕМ{\c&HFFFFFF&}
-Dialogue: 0,0:00:45.72,0:00:46.34,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}МИХАЙЛОВИЧ{\c&HFFFFFF&}
-Dialogue: 0,0:00:46.34,0:00:46.85,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОСТРОИЛ
-Dialogue: 0,0:00:46.85,0:00:47.13,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}БАНЮ
-Dialogue: 0,0:00:47.13,0:00:48.38,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НА {\c&H1F8AFF&}КОЛЁСАХ{\c&HFFFFFF&}
-Dialogue: 0,0:00:48.38,0:00:48.69,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТОЛЬКО
-Dialogue: 0,0:00:48.69,0:00:49.01,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТЕПЕРЬ
-Dialogue: 0,0:00:49.01,0:00:49.32,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ГАЛИНА{\c&HFFFFFF&}
-Dialogue: 0,0:00:49.32,0:00:49.82,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ОТПРАВЛЯЕТ
-Dialogue: 0,0:00:49.82,0:00:50.13,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ЕГО НА
-Dialogue: 0,0:00:50.13,0:00:50.45,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НЕЙ ЗА
-Dialogue: 0,0:00:50.45,0:00:51.70,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ХЛЕБОМ{\c&HFFFFFF&}
+Dialogue: 0,0:00:28.46,0:00:29.12,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПО БОЛЬШЕЙ
+Dialogue: 0,0:00:29.12,0:00:29.82,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ПЛОЩАДИ{\c&HFFFFFF&}
+Dialogue: 0,0:00:30.10,0:00:30.52,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТОЛКАТЬ
+Dialogue: 0,0:00:30.52,0:00:30.88,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}БОЧКУ{\c&HFFFFFF&}
+Dialogue: 0,0:00:30.88,0:00:31.56,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТЯЖЕЛО
+Dialogue: 0,0:00:31.56,0:00:31.92,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЭТОМУ
+Dialogue: 0,0:00:31.92,0:00:32.28,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}СЗАДИ
+Dialogue: 0,0:00:32.28,0:00:32.82,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЯВЛЯЕТСЯ
+Dialogue: 0,0:00:32.82,0:00:33.20,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}МОТОР{\c&HFFFFFF&}
+Dialogue: 0,0:00:33.20,0:00:34.06,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ОТ {\c&H1F8AFF&}БЕНЗОПИЛЫ{\c&HFFFFFF&}
+Dialogue: 0,0:00:34.28,0:00:34.64,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}БАНЯ
+Dialogue: 0,0:00:34.64,0:00:35.22,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ПОЕХАЛА{\c&HFFFFFF&}
+Dialogue: 0,0:00:35.22,0:00:35.58,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПРЯМО
+Dialogue: 0,0:00:35.58,0:00:36.22,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}К СОСЕДУ
+Dialogue: 0,0:00:36.22,0:00:36.92,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ТОЛИКУ{\c&HFFFFFF&}
+Dialogue: 0,0:00:37.14,0:00:37.56,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЭТОМУ
+Dialogue: 0,0:00:37.56,0:00:38.24,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОЯВЛЯЮТСЯ
+Dialogue: 0,0:00:38.24,0:00:38.68,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}РУЛЬ{\c&HFFFFFF&}
+Dialogue: 0,0:00:38.68,0:00:39.58,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}И {\c&H1F8AFF&}ТОРМОЗ{\c&HFFFFFF&}
+Dialogue: 0,0:00:39.72,0:00:40.48,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НА ПОВОРОТАХ
+Dialogue: 0,0:00:40.48,0:00:40.86,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ВОДА
+Dialogue: 0,0:00:40.86,0:00:41.96,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ВЫПЛЁСКИВАЕТСЯ{\c&HFFFFFF&}
+Dialogue: 0,0:00:41.96,0:00:42.52,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}МИХАЙЛОВИЧ{\c&HFFFFFF&}
+Dialogue: 0,0:00:42.52,0:00:42.94,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}СТАВИТ
+Dialogue: 0,0:00:42.94,0:00:43.23,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}КРЫШКУ{\c&HFFFFFF&}
+Dialogue: 0,0:00:43.23,0:00:44.05,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}И {\c&H1F8AFF&}ПРУЖИНЫ{\c&HFFFFFF&}
+Dialogue: 0,0:00:44.80,0:00:45.66,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ПОЗДРАВЛЯЕМ{\c&HFFFFFF&}
+Dialogue: 0,0:00:45.66,0:00:46.38,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}МИХАЙЛОВИЧ{\c&HFFFFFF&}
+Dialogue: 0,0:00:46.38,0:00:46.85,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ПОСТРОИЛ
+Dialogue: 0,0:00:46.85,0:00:47.24,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}БАНЮ
+Dialogue: 0,0:00:47.24,0:00:48.10,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НА {\c&H1F8AFF&}КОЛЁСАХ{\c&HFFFFFF&}
+Dialogue: 0,0:00:48.34,0:00:48.56,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТОЛЬКО
+Dialogue: 0,0:00:48.56,0:00:48.86,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ТЕПЕРЬ
+Dialogue: 0,0:00:48.86,0:00:49.30,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ГАЛИНА{\c&HFFFFFF&}
+Dialogue: 0,0:00:49.30,0:00:49.88,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ОТПРАВЛЯЕТ
+Dialogue: 0,0:00:49.88,0:00:50.20,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}ЕГО НА
+Dialogue: 0,0:00:50.20,0:00:50.45,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}НЕЙ ЗА
+Dialogue: 0,0:00:50.45,0:00:51.15,S,{\fad(40,0)\t(0,90,\fscx112\fscy112)\t(90,180,\fscx100\fscy100)}{\c&H1F8AFF&}ХЛЕБОМ{\c&HFFFFFF&}
