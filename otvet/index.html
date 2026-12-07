@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Жауап — ответы на отзывы</title>
+<meta name="claude:search" content="Генератор ответов на отзывы клиентов для малого бизнеса на казахском и русском языках. Вставляешь отзыв, выбираешь оценку, площадку, язык и тон, и получаешь три готовых варианта ответа с кнопкой копирования. Похоже на карточку отзыва с ответом владельца в каталоге или маркетплейсе.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool for a shop or café owner, calm and quick
+   IDEA a review card from a city directory with the owner's reply bubbles under it
+   PICTURE the live replies: three answer bubbles that fill as Claude writes
+   COLOUR steppe-sky blue ground band, white cards, sun gold for stars, deep teal ink
+   TYPE Unbounded 600 for the name + Inter
+   LAYOUT laptop: review card left, replies right, same height; phone: title, review, replies */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#08161c);--ink:light-dark(#0d2a33,#e6f4f7);--mut:light-dark(#4d6770,#9bb6bd);--sky:light-dark(#00a7c4,#007f96);--skyl:light-dark(#e3f7fb,#0e2a32);--card:light-dark(#ffffff,#0f2128);--line:light-dark(#cfe3e8,#22414a);--gold:#f5b700;--red:light-dark(#c2361f,#ff8a73)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.top{background:var(--sky);color:#fff;padding:22px max(5vw,16px) 70px}
+.top h1{font:600 clamp(30px,5vw,44px)/1.05 Unbounded,Inter,sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+.top p{margin:0;max-width:62ch;font-size:17px;color:#eafcff}
+.wrap{max-width:1240px;margin:-50px auto 0;padding:0 max(5vw,16px) 40px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 10px 30px rgb(0 60 80 / .10)}
+h2{font-size:19px;margin:0 0 14px}
+label,.lab{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+textarea,input{width:100%;font:16px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:11px 12px}
+textarea{min-height:130px;resize:vertical}
+textarea:focus,input:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--sky) 50%,transparent);outline-offset:1px;border-color:var(--sky)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.stars{display:flex;gap:4px}
+.stars button{width:44px;height:44px;border:0;background:none;padding:0;cursor:pointer;color:var(--line)}
+.stars button.on{color:var(--gold)}
+.stars svg{width:34px;height:34px;fill:currentColor}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+.chips button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.go{margin-top:18px;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--sky);color:#fff;font:700 17px Inter,sans-serif;cursor:pointer}
+.go:disabled{opacity:.6;cursor:wait}
+.mode{font-size:13px;color:var(--mut);margin-top:10px}
+.review{display:flex;gap:12px;padding:14px;border-radius:14px;background:var(--skyl);margin-bottom:16px}
+.ava{flex:none;width:42px;height:42px;border-radius:50%;background:var(--sky);color:#fff;display:grid;place-items:center;font-weight:700}
+.review .who{font-weight:700}
+.review .st{color:var(--gold);letter-spacing:2px;font-size:15px}
+.review .tx{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.reply{border:1.5px solid var(--line);border-radius:16px 16px 16px 4px;padding:14px 16px;margin:0 0 12px 34px;background:var(--card)}
+.reply.best{border-color:var(--sky)}
+.rh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.rh b{font-size:14px;color:var(--sky)}
+.rt{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.copy{flex:none;min-height:36px;padding:0 14px;border-radius:99px;border:1.5px solid var(--sky);background:none;color:var(--sky);font:600 14px Inter,sans-serif;cursor:pointer}
+.copy.ok{background:var(--sky);color:#fff}
+.note{font-size:13px;color:var(--mut);margin:4px 0 0}
+.err{color:var(--red);font-weight:600}
+.empty{color:var(--mut);padding:20px;text-align:center;border:1.5px dashed var(--line);border-radius:14px}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}.reply{margin-left:16px}}
+@media(max-width:420px){.row2{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.reply{animation:in .35s ease both}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Жауап</h1>
+  <p>Ответы на отзывы клиентов за 10 секунд, на казахском и русском. Для 2GIS, Kaspi, Google Карт и Instagram.</p>
+</header>
+
+<main class="wrap">
+  <form class="panel" id="f">
+    <h2>Отзыв клиента</h2>
+    <label for="txt">Текст отзыва</label>
+    <textarea id="txt" required>Заказывали торт на день рождения, доставили на час позже, чем договаривались. Сам торт вкусный, но гости уже ждали. Обидно.</textarea>
+    <div class="row2">
+      <div><label for="cname">Имя клиента</label><input id="cname" value="Айгерим" autocomplete="off"></div>
+      <div><span class="lab">Оценка</span><div class="stars" id="stars"></div></div>
+    </div>
+    <div class="row2">
+      <div><label for="biz">Ваш бизнес</label><input id="biz" value="Кондитерская «Бал»" autocomplete="organization"></div>
+      <div><label for="contact">Контакт для связи</label><input id="contact" value="+7 700 000 00 00" autocomplete="off"></div>
+    </div>
+    <span class="lab">Площадка</span><div class="chips" id="plat"></div>
+    <span class="lab">Язык ответа</span><div class="chips" id="lang"></div>
+    <span class="lab">Тон</span><div class="chips" id="tone"></div>
+    <button class="go" id="go" type="submit">Написать 3 ответа</button>
+    <p class="mode" id="mode">Подключаю ИИ…</p>
+  </form>
+
+  <section class="panel" aria-live="polite">
+    <h2>Ответы</h2>
+    <div class="review"><div class="ava" id="pAva">А</div><div><div class="who" id="pWho">Айгерим</div><div class="st" id="pSt"></div><p class="tx" id="pTx"></p></div></div>
+    <div id="out"></div>
+    <p class="note" id="outNote">Пример: тестовый отзыв и ответы. Вставь свой отзыв слева.</p>
+  </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const S = {stars:3, plat:'2GIS', lang:'Оба', tone:'Тёплый'};
+const OPT = {plat:['2GIS','Kaspi','Google Карты','Instagram'], lang:['Қазақша','Русский','Оба'], tone:['Тёплый','Деловой','Коротко']};
+const star = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>';
+let sample = null, busy = false;
+
+function chips(key){
+  $(key).innerHTML = OPT[key].map(v => `<button type="button" data-v="${v}" class="${S[key]===v?'on':''}" aria-pressed="${S[key]===v}">${v}</button>`).join('');
+}
+function drawStars(){
+  $('stars').innerHTML = [1,2,3,4,5].map(n => `<button type="button" data-n="${n}" class="${n<=S.stars?'on':''}" aria-label="${n} из 5">${star}</button>`).join('');
+}
+['plat','lang','tone'].forEach(k => {
+  chips(k);
+  $(k).addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; S[k] = b.dataset.v; chips(k); save(); });
+});
+drawStars();
+$('stars').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; S.stars = +b.dataset.n; drawStars(); preview(); });
+
+function preview(){
+  const n = $('cname').value.trim() || 'Клиент';
+  $('pWho').textContent = n;
+  $('pAva').textContent = n[0].toUpperCase();
+  $('pSt').textContent = '★'.repeat(S.stars) + '☆'.repeat(5-S.stars);
+  $('pTx').textContent = $('txt').value.trim();
+}
+['txt','cname'].forEach(id => $(id).addEventListener('input', preview));
+
+function save(){
+  try{ localStorage.setItem('zhauap', JSON.stringify({biz:$('biz').value, contact:$('contact').value, plat:S.plat, lang:S.lang, tone:S.tone})); }catch(e){}
+}
+['biz','contact'].forEach(id => $(id).addEventListener('change', save));
+let firstRun = true;
+try{
+  const d = JSON.parse(localStorage.getItem('zhauap') || 'null');
+  if(d){ firstRun = false; $('biz').value = d.biz||''; $('contact').value = d.contact||''; for(const k of ['plat','lang','tone']) if(OPT[k].includes(d[k])) { S[k] = d[k]; chips(k); } }
+}catch(e){}
+
+function render(list, note){
+  $('out').innerHTML = '';
+  list.forEach((r, i) => {
+    const box = document.createElement('div'); box.className = 'reply' + (i===0?' best':'');
+    const h = document.createElement('div'); h.className = 'rh';
+    const b = document.createElement('b'); b.textContent = r.label || ('Вариант ' + (i+1));
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'copy'; c.textContent = 'Копировать';
+    c.addEventListener('click', async () => {
+      try{ await navigator.clipboard.writeText(r.text); c.textContent = 'Скопировано'; c.classList.add('ok'); setTimeout(() => { c.textContent = 'Копировать'; c.classList.remove('ok'); }, 1600); }
+      catch(e){ c.textContent = 'Выдели и скопируй вручную'; }
+    });
+    const p = document.createElement('p'); p.className = 'rt'; p.textContent = r.text;
+    h.append(b, c); box.append(h, p); $('out').append(box);
+  });
+  $('outNote').textContent = note || '';
+}
+
+/* ---- Шаблоны, если ИИ недоступен ---- */
+function templates(){
+  const n = $('cname').value.trim(), biz = $('biz').value.trim(), ct = $('contact').value.trim();
+  const kind = S.stars >= 4 ? 'pos' : S.stars === 3 ? 'mid' : 'neg';
+  const nk = n ? n + ', ' : '', nr = n ? n + ', ' : '';
+  const kk = {
+    pos:[`${nk}жылы пікіріңізге көп рахмет! Сізге ұнағанына қуаныштымыз.${biz?' '+biz+' сізді әрдайым күтеді!':' Сізді қайта күтеміз!'}`,
+         `Рахмет, ${n||'құрметті клиент'}! Мұндай пікірлер бізге үлкен шабыт береді. Қайта келіңіз!`],
+    mid:[`${nk}пікіріңізге рахмет! Ескертулеріңізді міндетті түрде ескеріп, жұмысымызды жақсартамыз. Сізді қайта күтеміз!`,
+         `Рахмет, ${n||'құрметті клиент'}! Не ұнамағанын жазғаныңыз біз үшін маңызды. Келесі жолы бәрі жақсы болады деп сенеміз.`],
+    neg:[`Сәлеметсіз бе${n?', '+n:''}! Болған жағдай үшін кешірім сұраймыз. Біз мұны міндетті түрде тексереміз.${ct?' Бізбен '+ct+' арқылы хабарласыңызшы, мәселені бірге шешейік.':''}`,
+         `${nk}пікіріңізге рахмет және кешіріңіз, күткеніңіздей болмады. Мұндай жағдай қайталанбауы үшін шара қабылдаймыз.${ct?' Байланыс: '+ct+'.':''}`]
+  };
+  const ru = {
+    pos:[`${nr}спасибо за тёплый отзыв! Очень рады, что вам понравилось.${biz?' '+biz+' всегда ждёт вас!':' Ждём вас снова!'}`,
+         `Спасибо, ${n||'дорогой клиент'}! Такие отзывы очень вдохновляют нашу команду. Приходите ещё!`],
+    mid:[`${nr}спасибо за отзыв! Обязательно учтём ваши замечания и станем лучше. Будем рады видеть вас снова!`,
+         `Спасибо, ${n||'дорогой клиент'}! Нам важно знать, что можно улучшить. Надеемся, в следующий раз всё будет на высоте.`],
+    neg:[`Здравствуйте${n?', '+n:''}! Приносим извинения за эту ситуацию. Мы обязательно разберёмся, что пошло не так.${ct?' Свяжитесь с нами по номеру '+ct+', и мы решим вопрос.':''}`,
+         `${nr}спасибо, что написали, и простите, что всё прошло не так, как вы ожидали. Мы примем меры, чтобы это не повторилось.${ct?' Наш контакт: '+ct+'.':''}`]
+  };
+  return [0,1].map(i => {
+    const t = S.lang==='Қазақша' ? kk[kind][i] : S.lang==='Русский' ? ru[kind][i] : kk[kind][i] + '\n\n' + ru[kind][i];
+    return {label: 'Шаблон ' + (i+1), text: t};
+  });
+}
+
+function prompt(){
+  const len = S.plat === 'Kaspi' ? 'до 350 символов на каждый язык' : S.tone === 'Коротко' ? 'до 250 символов на каждый язык' : 'до 600 символов на каждый язык';
+  const lang = S.lang === 'Оба' ? 'на двух языках: сначала на казахском, затем пустая строка, затем тот же смысл на русском' : (S.lang === 'Қазақша' ? 'на казахском' : 'на русском');
+  return `Ты помогаешь владельцу малого бизнеса в Казахстане отвечать на отзывы клиентов.
+Бизнес: ${$('biz').value.trim() || 'не указан'}
+Площадка: ${S.plat}
+Оценка клиента: ${S.stars} из 5
+Имя клиента: ${$('cname').value.trim() || 'не указано'}
+Контакт бизнеса для связи: ${$('contact').value.trim() || 'не указан'}
+Отзыв клиента:
+"""${$('txt').value.trim()}"""
+
+Напиши 3 разных варианта ответа от лица бизнеса, ${lang}. Тон: ${S.tone.toLowerCase()}. Длина: ${len}.
+Правила:
+- Обращайся к клиенту по имени, если оно указано. Отвечай на то, что клиент реально написал, упоминай конкретику из отзыва.
+- Не выдумывай факты, скидки, подарки и компенсации. Не спорь с клиентом и не обвиняй его.
+- Если отзыв негативный или смешанный: поблагодари, коротко извинись, скажи, что разберётесь, и предложи связаться (укажи контакт, если он есть).
+- Если отзыв положительный: искренне поблагодари и пригласи снова.
+- Казахский текст пиши грамотно, литературным языком, с буквами ә ғ қ ң ө ұ ү һ і. Без хэштегов. Эмодзи не больше одного и только в тёплом тоне.
+- Варианты должны заметно отличаться друг от друга.
+Ответь только JSON без пояснений: {"replies":[{"label":"короткое название варианта на русском, 2-3 слова","text":"текст ответа"}]}`;
+}
+
+function setMode(){
+  $('mode').textContent = sample ? 'Ответы пишет ИИ. Перед публикацией прочитай и поправь под себя.' : 'ИИ недоступен в этом просмотре: ответы собираются из готовых шаблонов.';
+}
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  if(busy) return;
+  if(!$('txt').value.trim()){ render([], ''); $('out').innerHTML = '<div class="empty">Вставь текст отзыва слева</div>'; return; }
+  preview(); save();
+  if(!sample){ render(templates(), 'Ответы из шаблонов. Подставь детали из отзыва перед публикацией.'); return; }
+  busy = true; $('go').disabled = true; $('go').textContent = 'Пишу ответы…';
+  $('out').innerHTML = '<div class="empty">ИИ пишет 3 варианта…</div>'; $('outNote').textContent = '';
+  try{
+    const v = await sample.json(prompt(), {modelTier:'default'});
+    const list = (Array.isArray(v) ? v : v && v.replies || []).filter(r => r && typeof r.text === 'string' && r.text.trim()).slice(0,3)
+      .map(r => ({label: String(r.label || ''), text: r.text.trim()}));
+    if(!list.length) throw {code:'empty'};
+    render(list, 'Проверь текст перед публикацией: ИИ может ошибаться, особенно в именах и деталях.');
+  }catch(err){
+    const code = err && err.code;
+    if(code === 'not_granted'){ sample = null; setMode(); render(templates(), 'Доступ к ИИ не дан, показаны шаблоны.'); }
+    else if(code === 'rate_limited'){ render(templates(), 'Слишком много запросов подряд. Пока показаны шаблоны, попробуй через минуту.'); }
+    else { render(templates(), 'ИИ не ответил, показаны шаблоны. Попробуй ещё раз.'); }
+  }finally{
+    busy = false; $('go').disabled = false; $('go').textContent = 'Написать 3 ответа';
+  }
+});
+
+/* стартовый пример, чтобы страница не была пустой */
+preview();
+render([
+  {label:'Тёплый с извинением', text:'Айгерим, кешіріңіз! Тортты уақытында жеткізе алмағанымыз үшін шын жүректен кешірім сұраймыз. Тортымыз ұнағанына қуаныштымыз. Жеткізу мәселесін міндетті түрде тексереміз. Бізге +7 700 000 00 00 нөміріне хабарласыңызшы.\n\nАйгерим, простите нас! Нам очень жаль, что торт приехал на час позже обещанного. Рады, что он вам понравился. Мы разберёмся с доставкой, чтобы такое не повторилось. Позвоните нам: +7 700 000 00 00.'},
+  {label:'Коротко и по делу', text:'Айгерим, кешірім сұраймыз! Кешігу себебін анықтаймыз. Байланыс: +7 700 000 00 00.\n\nАйгерим, приносим извинения за опоздание! Уже выясняем причину. Свяжитесь с нами: +7 700 000 00 00.'}
+], 'Пример: тестовый отзыв и ответы. Вставь свой отзыв слева.');
+if(!firstRun){ $('outNote').textContent = 'Пример ответов. Вставь свой отзыв слева и нажми кнопку.'; }
+
+let tries = 0;
+function connect(){
+  if(window.claude && window.claude.use){ window.claude.use('sample').then(s => { sample = s || null; setMode(); }).catch(() => { sample = null; setMode(); }); }
+  else if(++tries < 6){ setTimeout(connect, 500); }
+  else { setMode(); }
+}
+connect();
+}
+</script>
+</body>
+</html>
