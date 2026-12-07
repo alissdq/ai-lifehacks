@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
+<body><canvas id="c" width="720" height="1280"></canvas>
+<script>
+const C = document.getElementById('c'), X = C.getContext('2d');
+const W = 720, H = 1280, GY = 900;            // ground line (world y)
+let TL = null;                                // timeline, injected
+const ORANGE = '#ff8a1f';
+
+// ---------- helpers ----------
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = p => p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+const lerp = (a, b, p) => a + (b - a) * p;
+function rnd(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function rr(x, y, w, h, r) { X.beginPath(); X.roundRect(x, y, w, h, r); }
+function circ(x, y, r) { X.beginPath(); X.arc(x, y, r, 0, Math.PI * 2); }
+function fillStroke(f, s = '#1d1d24', lw = 4) { if (f) { X.fillStyle = f; X.fill(); } if (s) { X.strokeStyle = s; X.lineWidth = lw; X.stroke(); } }
+function ell(x, y, rx, ry, rot = 0) { X.beginPath(); X.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); }
+
+// scene lookup: returns {s (1..13), p (0..1 progress inside the scene's span), lt (local seconds)}
+function sceneAt(t) {
+  const L = TL.lines; let s = 1;
+  for (let i = 0; i < L.length; i++) if (t >= L[i].start - 0.15) s = i + 1;
+  const st = L[s - 1].start - 0.15, en = s < L.length ? L[s].start - 0.15 : TL.duration;
+  return { s, p: clamp((t - st) / (en - st)), lt: t - st, dur: en - st };
+}
+
+// highlight: during the scene a part is introduced, draw it with orange glow outline
+let HL = false;
+function stroke() { return HL ? ORANGE : '#1d1d24'; }
+function withPart(introScene, S, drawFn) {
+  if (S.s < introScene) return;
+  const isNew = S.s === introScene;
+  const pop = isNew ? ease(clamp(S.lt / 0.45)) : 1;
+  X.save();
+  X.globalAlpha *= pop;
+  HL = isNew;
+  if (isNew) { X.shadowColor = ORANGE; X.shadowBlur = 18 + 10 * Math.sin(S.lt * 8); }
+  drawFn();
+  X.restore();
+  HL = false;
+}
+
+// ---------- background ----------
+function sky() {
+  const g = X.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#9cc3ea'); g.addColorStop(.6, '#dce9f7'); g.addColorStop(1, '#f4f8fd');
+  X.fillStyle = g; X.fillRect(0, 0, W, H);
+}
+function tree(x, y, s) {
+  X.fillStyle = '#5b4636'; X.fillRect(x - 6 * s, y - 40 * s, 12 * s, 40 * s);
+  for (let i = 0; i < 3; i++) {
+    X.beginPath(); X.moveTo(x, y - (150 - i * 35) * s); X.lineTo(x - (50 + i * 12) * s, y - (40 + i * 10 - 10) * s); X.lineTo(x + (50 + i * 12) * s, y - (40 + i * 10 - 10) * s); X.closePath();
+    X.fillStyle = '#2f5b46'; X.fill();
+    X.beginPath(); X.moveTo(x, y - (150 - i * 35) * s); X.lineTo(x - (30 + i * 8) * s, y - (95 - i * 22) * s); X.lineTo(x + (30 + i * 8) * s, y - (95 - i * 22) * s); X.closePath();
+    X.fillStyle = '#f5f9ff'; X.fill();
+  }
+}
+function house(x, w, h, wall, roof, opts = {}) {
+  const y = GY;
+  rr(x, y - h, w, h, 6); fillStroke(wall);
+  // logs lines
+  X.strokeStyle = 'rgba(0,0,0,.15)'; X.lineWidth = 3;
+  for (let yy = y - h + 22; yy < y; yy += 26) { X.beginPath(); X.moveTo(x + 4, yy); X.lineTo(x + w - 4, yy); X.stroke(); }
+  // roof
+  X.beginPath(); X.moveTo(x - 30, y - h + 4); X.lineTo(x + w / 2, y - h - h * .55); X.lineTo(x + w + 30, y - h + 4); X.closePath(); fillStroke(roof);
+  X.beginPath(); X.moveTo(x - 30, y - h + 4); X.lineTo(x + w / 2, y - h - h * .55); X.lineTo(x + w + 30, y - h + 4); X.lineTo(x + w + 18, y - h - 10); X.lineTo(x + w / 2, y - h - h * .55 + 18); X.lineTo(x - 18, y - h - 10); X.closePath(); X.fillStyle = '#f7fbff'; X.fill();
+  if (opts.chimney) { rr(x + w * .7, y - h - h * .5, 34, 70, 3); fillStroke('#8a4b3a'); }
+  (opts.windows || []).forEach(wx => window_(x + wx, y - h + 50));
+}
+function window_(x, y, inside) {
+  rr(x, y, 96, 96, 4); fillStroke('#ffe9a8');
+  if (inside) { X.save(); rr(x, y, 96, 96, 4); X.clip(); inside(x + 48, y + 60); X.restore(); }
+  X.strokeStyle = '#1d1d24'; X.lineWidth = 4;
+  X.beginPath(); X.moveTo(x + 48, y); X.lineTo(x + 48, y + 96); X.moveTo(x, y + 48); X.lineTo(x + 96, y + 48); X.stroke();
+  rr(x - 8, y - 8, 112, 112, 6); X.strokeStyle = '#f7fbff'; X.lineWidth = 8; X.stroke();
+  rr(x - 6, y + 96, 108, 14, 3); fillStroke('#f7fbff', '#1d1d24', 3);
+}
+function banya(x, s = 1) {
+  X.save(); X.translate(x, GY); X.scale(s, s);
+  rr(-80, -120, 160, 120, 4); fillStroke('#a0673f');
+  X.beginPath(); X.moveTo(-100, -116); X.lineTo(0, -190); X.lineTo(100, -116); X.closePath(); fillStroke('#6b3b2a');
+  rr(-20, -80, 40, 80, 3); fillStroke('#6b3b2a');
+  rr(40, -200, 22, 50, 2); fillStroke('#555');
+  X.font = 'bold 26px DejaVu Sans'; X.fillStyle = '#fff'; X.textAlign = 'center'; X.fillText('БАНЯ', 0, -128);
+  X.restore();
+}
+function fence(x0, x1) {
+  for (let x = x0; x < x1; x += 34) { rr(x, GY - 110, 26, 110, 4); fillStroke('#c9a77c', '#1d1d24', 3); }
+  X.fillStyle = '#b08a5c'; X.fillRect(x0, GY - 80, x1 - x0, 10);
+}
+function ground(camX) {
+  X.fillStyle = '#f7fbff'; X.fillRect(camX - 2000, GY, 6000, 800);
+  X.fillStyle = '#e3edf8';
+  for (let i = -20; i < 40; i++) { ell(i * 140 + 40, GY + 6, 80, 12); X.fill(); }
+}
+
+// ---------- characters ----------
+function mikhHead(x, y, o = {}) {
+  X.save(); X.translate(x, y); X.rotate(o.tilt || 0);
+  // scarf
+  rr(-40, 26, 80, 22, 10); fillStroke('#d63b3b');
+  // ears
+  circ(-38, 4, 10); fillStroke('#f2b48c'); circ(38, 4, 10); fillStroke('#f2b48c');
+  // head
+  ell(0, 0, 38, 40); fillStroke('#f6c7a1');
+  // eyebrows
+  X.fillStyle = '#c9ccd2'; X.strokeStyle = '#1d1d24'; X.lineWidth = 3;
+  const by = o.surprised ? -26 : -20;
+  ell(-15, by, 13, 6, -.15); fillStroke('#d3d6db', '#1d1d24', 3); ell(15, by, 13, 6, .15); fillStroke('#d3d6db', '#1d1d24', 3);
+  // eyes
+  if (o.closed) { X.strokeStyle = '#1d1d24'; X.lineWidth = 3; X.beginPath(); X.moveTo(-21, -6); X.lineTo(-9, -4); X.moveTo(9, -4); X.lineTo(21, -6); X.stroke(); }
+  else { circ(-15, -5, o.surprised ? 4.5 : 3.5); X.fillStyle = '#1d1d24'; X.fill(); circ(15, -5, o.surprised ? 4.5 : 3.5); X.fill(); }
+  // glasses
+  const gy = (o.glassesUp || 0);
+  X.strokeStyle = '#1d1d24'; X.lineWidth = 3;
+  circ(-15, -5 - gy, 12); X.stroke(); circ(15, -5 - gy, 12); X.stroke();
+  X.beginPath(); X.moveTo(-3, -6 - gy); X.lineTo(3, -6 - gy); X.stroke();
+  // nose
+  circ(0, 8, 9); fillStroke('#e8735f', '#1d1d24', 3);
+  // mustache
+  X.beginPath(); X.moveTo(0, 14); X.bezierCurveTo(-14, 10, -36, 14, -34, 30); X.bezierCurveTo(-24, 24, -12, 28, 0, 22);
+  X.bezierCurveTo(12, 28, 24, 24, 34, 30); X.bezierCurveTo(36, 14, 14, 10, 0, 14); X.closePath(); fillStroke('#e4e6ea', '#1d1d24', 3);
+  if (o.mouth) { ell(0, 31, 7, 5); X.fillStyle = '#5a1f1f'; X.fill(); }
+  // cap
+  X.beginPath(); X.ellipse(0, -26, 42, 22, 0, Math.PI, 0); X.closePath(); fillStroke('#2f5d3a');
+  X.beginPath(); X.moveTo(10, -26); X.quadraticCurveTo(52, -30, 60, -20); X.quadraticCurveTo(40, -16, 10, -20); X.closePath(); fillStroke('#244a2e');
+  circ(0, -47, 4); X.fillStyle = '#244a2e'; X.fill();
+  // pencil behind ear
+  X.save(); X.translate(40, -12); X.rotate(.9); rr(-3, -20, 6, 26, 2); fillStroke('#f2c84b', '#1d1d24', 2); X.restore();
+  X.restore();
+}
+function mikhBody(x, y, o = {}) { // y = ground
+  X.save(); X.translate(x, y);
+  // boots
+  rr(-34, -40, 30, 40, 8); fillStroke('#8d9198'); rr(4, -40, 30, 40, 8); fillStroke('#8d9198');
+  // jacket
+  rr(-46, -150, 92, 115, 30); fillStroke('#24406e');
+  X.strokeStyle = 'rgba(255,255,255,.18)'; X.lineWidth = 3;
+  for (let i = -30; i <= 30; i += 15) { X.beginPath(); X.moveTo(i, -145); X.lineTo(i, -40); X.stroke(); }
+  // belly
+  // arms
+  const a = o.arm || 0;
+  X.save(); X.translate(-42, -130); X.rotate(.25 + a * .2); rr(-12, 0, 24, 70, 12); fillStroke('#24406e'); circ(0, 72, 11); fillStroke('#c58a5a'); X.restore();
+  X.save(); X.translate(42, -130); X.rotate(-.25 - a); rr(-12, 0, 24, 70, 12); fillStroke('#24406e'); circ(0, 72, 11); fillStroke('#c58a5a'); X.restore();
+  // patch + wrench
+  rr(-40, -95, 18, 16, 4); fillStroke('#3a5a8c', '#1d1d24', 2);
+  X.restore();
+  mikhHead(x, y - 190, o);
+}
+function cat(x, y, run, t) {
+  X.save(); X.translate(x, y); if (run) X.scale(-1, 1);
+  const b = run ? Math.sin(t * 30) * 4 : 0;
+  ell(0, -28 + b, 40, 22); fillStroke('#8e8f96');
+  X.strokeStyle = '#1d1d24'; X.lineWidth = 4; X.beginPath(); X.moveTo(-38, -34 + b); X.quadraticCurveTo(-70, -60, -60, -80 + (run ? 20 : 0)); X.stroke();
+  X.strokeStyle = '#8e8f96'; X.lineWidth = 9; X.stroke();
+  circ(36, -50 + b, 22); fillStroke('#8e8f96');
+  X.beginPath(); X.moveTo(24, -66 + b); X.lineTo(28, -84 + b); X.lineTo(38, -70 + b); X.closePath(); fillStroke('#8e8f96', '#1d1d24', 3);
+  X.beginPath(); X.moveTo(42, -70 + b); X.lineTo(56, -80 + b); X.lineTo(54, -62 + b); X.closePath(); fillStroke('#8e8f96', '#1d1d24', 3);
+  circ(44, -52 + b, 3); X.fillStyle = '#1d1d24'; X.fill();
+  for (const lx of [-24, -8, 14, 28]) { rr(lx, -14 + b, 9, 16 - (run ? Math.abs(Math.sin(t * 30 + lx)) * 8 : 0), 4); fillStroke('#8e8f96', '#1d1d24', 2); }
+  X.restore();
+}
+function tolik(x, y, S, t) {
+  ell(x, y, 34, 38); fillStroke('#f6c7a1');
+  circ(x - 12, y - 6, 4); X.fillStyle = '#1d1d24'; X.fill(); circ(x + 12, y - 6, 4); X.fill();
+  ell(x, y + 18, 8, S.s >= 9 && S.p > .4 ? 10 : 3); X.fillStyle = '#5a1f1f'; X.fill();
+  X.fillStyle = '#5a3a24'; X.beginPath(); X.ellipse(x, y - 30, 30, 10, 0, Math.PI, 0); X.fill();
+}
+function galina(x, y, S) {
+  ell(x, y, 34, 38); fillStroke('#f6c7a1');
+  X.beginPath(); X.ellipse(x, y - 10, 44, 46, 0, Math.PI * 1.05, Math.PI * 1.95); X.lineTo(x + 30, y + 30); X.lineTo(x - 30, y + 30); X.closePath();
+  circ(x - 12, y - 4, 4); X.fillStyle = '#1d1d24'; X.fill(); circ(x + 12, y - 4, 4); X.fill();
+  X.strokeStyle = '#1d1d24'; X.lineWidth = 3; X.beginPath(); X.moveTo(x - 20, y - 16); X.lineTo(x - 6, y - 12); X.moveTo(x + 20, y - 16); X.lineTo(x + 6, y - 12); X.stroke();
+  X.beginPath(); X.moveTo(x - 8, y + 18); X.lineTo(x + 8, y + 18); X.stroke();
+  // headscarf
+  X.beginPath(); X.arc(x, y - 4, 42, Math.PI * 1.02, Math.PI * 1.98); X.lineTo(x + 36, y + 20); X.quadraticCurveTo(x + 44, y - 10, x + 30, y - 20); X.quadraticCurveTo(x, y - 34, x - 30, y - 20); X.quadraticCurveTo(x - 44, y - 10, x - 36, y + 20); X.closePath(); fillStroke('#c0392b');
+  for (let i = 0; i < 6; i++) { circ(x - 28 + i * 11, y - 36 + (i % 2) * 8, 3); X.fillStyle = '#fff'; X.fill(); }
+}
+function listPaper(x, y, wave) {
+  X.save(); X.translate(x, y); X.rotate(Math.sin(wave) * .12);
+  rr(-50, -70, 100, 120, 4); fillStroke('#fffdf3');
+  X.fillStyle = '#1d1d24'; X.font = 'bold 20px DejaVu Sans'; X.textAlign = 'center';
+  X.fillText('ХЛЕБ', 0, -36); X.fillText('МОЛОКО', 0, -8); X.fillText('ЯЙЦА', 0, 20);
+  X.restore();
+}
+
+// ---------- the contraption ----------
+function contraption(cx, S, t, o = {}) {
+  const s = S.s;
+  const sink = o.sink || 0;
+  const bounce = o.moving ? Math.abs(Math.sin(t * 14)) * 5 : 0;
+  const vib = s >= 8 ? Math.sin(t * 70) * 1.2 : 0;
+  X.save(); X.translate(cx, GY + sink - bounce + vib); X.rotate(o.tilt || 0);
+
+  // skis (scene 7+)
+  withPart(7, S, () => {
+    X.beginPath(); X.moveTo(-190, -6); X.lineTo(150, -6); X.quadraticCurveTo(190, -8, 196, -40); X.lineTo(184, -40); X.quadraticCurveTo(178, -20, 150, -20); X.lineTo(-190, -20); X.closePath(); fillStroke('#c48a4a', stroke());
+  });
+  // springs (scene 11+) between ski and frame
+  withPart(11, S, () => {
+    X.strokeStyle = stroke(); X.lineWidth = 5;
+    for (const sx of [-110, 70]) { X.beginPath(); for (let i = 0; i <= 8; i++) X.lineTo(sx + (i % 2 ? 12 : -12), -20 - i * 7); X.stroke(); }
+  });
+  // wheel (scenes 2-6)
+  if (s >= 2 && s < 7) withPart(2, S, () => {
+    circ(100, -32, 30); fillStroke('#333', stroke()); circ(100, -32, 10); fillStroke('#aaa', stroke());
+  });
+  const lift = s >= 7 ? -56 : 0; // frame sits higher once on skis+springs
+  X.translate(0, lift);
+  // wheelbarrow tray + handles + frame (scene 2+)
+  withPart(2, S, () => {
+    X.strokeStyle = stroke(); X.lineWidth = 8;
+    X.beginPath(); X.moveTo(-120, -70); X.lineTo(-210, -110); X.stroke(); // handle
+    X.beginPath(); X.moveTo(-80, -60); X.lineTo(-90, s >= 7 ? 40 : -2); X.stroke(); // leg
+    X.beginPath(); X.moveTo(60, -60); X.lineTo(100, s >= 7 ? 40 : -32); X.stroke();
+    X.beginPath(); X.moveTo(-130, -110); X.lineTo(95, -110); X.lineTo(70, -55); X.lineTo(-105, -55); X.closePath(); fillStroke('#8a99a8', stroke());
+  });
+  // stove (scene 3+)
+  withPart(3, S, () => {
+    rr(-55, -175, 100, 66, 6); fillStroke('#3b3f45', stroke());
+    rr(-30, -160, 46, 34, 4); fillStroke('#222', stroke(), 3);
+    const fl = .7 + .3 * Math.sin(t * 25);
+    X.fillStyle = '#ff6a1f'; X.beginPath(); X.moveTo(-26, -128); X.quadraticCurveTo(-7, -128 - 26 * fl, 12, -128); X.closePath(); X.fill();
+    X.fillStyle = '#ffd34d'; X.beginPath(); X.moveTo(-18, -128); X.quadraticCurveTo(-7, -128 - 14 * fl, 4, -128); X.closePath(); X.fill();
+  });
+  const by = s >= 3 ? -175 : -110; // barrel bottom
+  // pipe (scene 5+)
+  withPart(5, S, () => {
+    rr(52, by - 240, 26, 250, 4); fillStroke('#4a4f57', stroke());
+    rr(46, by - 252, 38, 18, 3); fillStroke('#4a4f57', stroke());
+  });
+  // motor (scene 8+)
+  withPart(8, S, () => {
+    rr(-235, -100, 90, 70, 10); fillStroke('#c0392b', stroke());
+    for (let i = 0; i < 5; i++) { X.fillStyle = '#222'; X.fillRect(-225 + i * 16, -96, 8, 30); }
+    circ(-190, -40, 14); fillStroke('#333', stroke());
+    X.strokeStyle = stroke(); X.lineWidth = 4; X.setLineDash([8, 6]); X.lineDashOffset = -t * 120;
+    X.beginPath(); X.moveTo(-190, -40); X.lineTo(-150, 36 - lift * 0); X.stroke(); X.setLineDash([]);
+  });
+  // barrel (scene 2+)
+  withPart(2, S, () => {
+    X.beginPath(); X.moveTo(-70, by); X.quadraticCurveTo(-82, by - 75, -70, by - 150); X.lineTo(50, by - 150); X.quadraticCurveTo(62, by - 75, 50, by); X.closePath(); fillStroke('#60707e', stroke());
+    X.strokeStyle = HL ? ORANGE : '#3c4752'; X.lineWidth = 6;
+    for (const hy of [by - 30, by - 120]) { X.beginPath(); X.moveTo(-76, hy); X.lineTo(56, hy); X.stroke(); }
+    ell(-10, by - 150, 60, 12); fillStroke(s >= 3 ? '#6fb3e0' : '#4a6f8a', stroke(), 3);
+  });
+  // driver head in barrel (scene 4+, but in scene 13 too)
+  if (s >= 4) {
+    const cough = s === 4 && S.p > .45;
+    const hx = -10 + (cough ? Math.sin(t * 40) * 3 : 0);
+    mikhHead(hx, by - 178, { closed: cough, mouth: cough || s === 9, surprised: s === 9 || s === 6, glassesUp: s === 13 && S.p > .55 ? 6 * Math.sin((S.p - .55) * 20) : 0, tilt: o.headTilt || 0 });
+    // steam above water
+    if (s >= 4 && s < 11) for (let i = 0; i < 3; i++) {
+      const ph = (t * .6 + i / 3) % 1; X.globalAlpha = (1 - ph) * .5;
+      circ(-50 + i * 40 + Math.sin(t * 2 + i) * 8, by - 160 - ph * 90, 12 + ph * 14); X.fillStyle = '#fff'; X.fill(); X.globalAlpha = 1;
+    }
+  }
+  // lid (scene 11+)
+  withPart(11, S, () => {
+    X.beginPath(); X.moveTo(-76, by - 146); X.quadraticCurveTo(-10, by - 175, 56, by - 146); X.lineTo(56, by - 140); X.lineTo(-76, by - 140); X.closePath(); fillStroke('#7a8794', stroke());
+  });
+  // steering + brake (scene 10+)
+  withPart(10, S, () => {
+    X.strokeStyle = stroke(); X.lineWidth = 7;
+    X.beginPath(); X.moveTo(70, -60); X.lineTo(105, by - 160); X.stroke();
+    X.lineWidth = 9; X.beginPath(); X.moveTo(75, by - 172); X.quadraticCurveTo(105, by - 150, 135, by - 172); X.stroke();
+    X.lineWidth = 4; X.beginPath(); X.moveTo(125, by - 165); X.lineTo(145, by - 150); X.stroke();
+    rr(124, by - 180, 20, 14, 4); fillStroke('#222', stroke(), 3);
+  });
+  X.restore();
+  return { by: by + lift };
+}
+
+// smoke puffs
+function smoke(x, y, dirx, diry, t, n = 6, dark = true, spread = 1) {
+  for (let i = 0; i < n; i++) {
+    const ph = (t * .8 + i / n) % 1;
+    X.globalAlpha = (1 - ph) * .75;
+    circ(x + dirx * ph + Math.sin(t * 3 + i) * 10 * spread, y + diry * ph, 14 + ph * 30);
+    X.fillStyle = dark ? '#5d6066' : '#e9edf2'; X.fill();
+  }
+  X.globalAlpha = 1;
+}
+function arrow(x, y, dx, dy, col, lw = 7) {
+  X.strokeStyle = col; X.fillStyle = col; X.lineWidth = lw; X.lineCap = 'round';
+  X.beginPath(); X.moveTo(x, y); X.lineTo(x + dx, y + dy); X.stroke();
+  const a = Math.atan2(dy, dx); X.beginPath(); X.moveTo(x + dx, y + dy);
+  X.lineTo(x + dx - 20 * Math.cos(a - .5), y + dy - 20 * Math.sin(a - .5)); X.lineTo(x + dx - 20 * Math.cos(a + .5), y + dy - 20 * Math.sin(a + .5)); X.closePath(); X.fill();
+  X.lineCap = 'butt';
+}
+function snowfall(t) {
+  X.fillStyle = 'rgba(255,255,255,.9)';
+  for (let i = 0; i < 70; i++) {
+    const x = (rnd(i) * W + Math.sin(t * .8 + i) * 20 + t * 12) % W;
+    const y = (rnd(i + 99) * H + t * (40 + rnd(i + 7) * 50)) % H;
+    circ(x, y, 2 + rnd(i + 3) * 3); X.fill();
+  }
+}
+
+// ---------- camera per scene ----------
+const HOME = 400;
+function contraptionX(S) {
+  if (S.s < 9) return HOME;
+  if (S.s === 9) return HOME + ease(S.p) * 650;
+  if (S.s === 10) return HOME + 650 + ease(clamp(S.p * 3)) * 40;
+  if (S.s === 11) return HOME + 690 + Math.sin(S.p * Math.PI) * 60;
+  if (S.s === 12) return HOME + 690 + ease(S.p) * 900;
+  return 250;
+}
+function camFor(S) {
+  // returns {x, y, z}: world point shown at screen (360, 760)
+  const cx = contraptionX(S);
+  switch (S.s) {
+    case 1: return { x: 330 + S.p * 60, y: 700, z: .82 };
+    case 2: return { x: HOME, y: 760, z: 1.05 };
+    case 3: return { x: HOME, y: 720, z: 1.25 };
+    case 4: return { x: HOME - 10, y: 640, z: 1.35 };
+    case 5: return { x: HOME + 20, y: 560, z: 1.0 };
+    case 6: return { x: HOME + 60, y: 820, z: 1.3 };
+    case 7: return { x: HOME, y: 820, z: 1.15 };
+    case 8: return { x: HOME - 80, y: 760, z: 1.15 };
+    case 9: return { x: cx + 120, y: 700, z: .9 };
+    case 10: return { x: cx + 60, y: 640, z: 1.25 };
+    case 11: return { x: cx, y: 660, z: 1.1 };
+    case 12: return { x: cx, y: 700, z: .95 };
+    default: return { x: 60, y: 720, z: .95 };
+  }
+}
+let prevCam = null;
+function camera(t) {
+  const S = sceneAt(t);
+  let c = camFor(S);
+  // smooth transition from previous scene's end camera
+  if (S.s > 1 && S.s !== 13) {
+    const P = sceneAt(TL.lines[S.s - 1].start - 0.16);
+    const pc = camFor({ ...P, p: 1 });
+    const k = ease(clamp(S.lt / 0.7));
+    c = { x: lerp(pc.x, c.x, k), y: lerp(pc.y, c.y, k), z: lerp(pc.z, c.z, k) };
+  }
+  return c;
+}
+
+// ---------- main render ----------
+function render(t) {
+  const S = sceneAt(t);
+  const cam = camera(t);
+  sky();
+  X.save();
+  X.translate(360, 800); X.scale(cam.z * 1.3, cam.z * 1.3); X.translate(-cam.x, -cam.y);
+
+  // far layer (parallax)
+  X.save(); X.translate(cam.x * .5, 0);
+  for (let i = -6; i < 14; i++) tree(i * 230 - 100, GY - 40, .9 + rnd(i) * .4);
+  X.restore();
+  ground(cam.x);
+
+  // home (left)
+  house(-260, 420, 300, '#9a6a45', '#5a6f86', { chimney: true });
+  // Galina window
+  window_(-180, GY - 250, (x, y) => { if (S.s === 13) { galina(x, y + 4, S); } });
+  window_(10, GY - 250);
+  // porch
+  rr(160, GY - 60, 120, 60, 4); fillStroke('#8a5a36'); rr(170, GY - 90, 100, 30, 4); fillStroke('#8a5a36');
+  fence(560, 900);
+  // Tolik house
+  house(1080, 360, 280, '#6f8f6a', '#7a4a3a', { chimney: true });
+  window_(1150, GY - 230, (x, y) => tolik(x, y, S, t));
+  window_(1300, GY - 230);
+  if (S.s === 9 && S.p > .5) { // falling cup
+    const fp = clamp((S.p - .5) * 3); rr(1215, GY - 120 + fp * 110, 22, 24, 4); fillStroke('#fff');
+  }
+  fence(1500, 1700);
+  banya(2050, 1.2);
+  for (let i = 0; i < 4; i++) tree(1750 + i * 260, GY, .8 + rnd(i + 40) * .3);
+
+  // ----- scene specific -----
+  if (S.s === 1) {
+    mikhBody(220, GY - 90, { arm: Math.sin(t * 2) * .1 });
+    // thought bubble: far banya
+    const k = ease(clamp(S.lt / .6));
+    X.globalAlpha = k;
+    circ(300, GY - 360, 10); fillStroke('#fff', '#1d1d24', 3);
+    circ(325, GY - 400, 16); fillStroke('#fff', '#1d1d24', 3);
+    ell(430, GY - 520, 130, 95); fillStroke('#fff', '#1d1d24', 4);
+    X.globalAlpha = 1;
+    // little banya drawn within bubble
+    X.save(); X.translate(430, GY - 470); X.scale(.6, .6); X.translate(-430, -GY); banya(430, 1); X.restore();
+    // distance arrow
+    if (S.p > .45) { arrow(300, GY + 60, 400 * ease(clamp((S.p - .45) * 3)), 0, '#1f5eff', 6); X.fillStyle = '#1f5eff'; X.font = 'bold 30px DejaVu Sans'; X.fillText('ДАЛЕКО!', 420, GY + 110); }
+  } else if (S.s <= 3) {
+    contraption(HOME, S, t);
+    const work = Math.sin(t * 10) * .5;
+    mikhBody(HOME + 230, GY, { arm: .5 + work * .5 });
+    if (S.s === 3) { X.fillStyle = '#1f5eff'; X.font = 'bold 34px DejaVu Sans'; X.fillText('❄  ХОЛОДНАЯ', HOME - 140, GY - 420 + (S.p > .5 ? -400 : 0)); }
+  } else {
+    const cx = contraptionX(S);
+    const moving = (S.s === 9 && S.p > .1 && S.p < .95) || S.s === 12 || (S.s === 11);
+    const sink = S.s === 6 ? ease(clamp(S.p * 1.6)) * 45 : 0;
+    const tilt = S.s === 11 ? Math.sin(S.p * Math.PI * 2) * .12 * (S.p < .55 ? 1 : .3) : 0;
+    const r = contraption(cx, S, t, { moving, sink, tilt });
+    // snow in front of sinking wheel
+    if (S.s === 6) { ell(HOME + 100, GY + 8, 70, 18 + sink * .4); X.fillStyle = '#f7fbff'; X.fill(); }
+    // smoke: scene 4 into face; scene 5+ out of pipe
+    if (S.s === 4) smoke(cx + 40, GY - 150, -60, -170, t, 7, true);
+    if (S.s >= 5) {
+      const top = r.by - 252;
+      smoke(cx + 65, GY + top - 10, (S.s >= 9 && S.s <= 12 ? -160 : 30), -200, t, 6, true);
+      if (S.s === 5 && S.p > .4) for (let i = 0; i < 3; i++) arrow(cx + 140 + i * 30, GY + top + 60, 0, -110 - 20 * Math.sin(t * 6 + i), ORANGE, 6);
+    }
+    if (S.s === 4) cat(HOME - 200 - ease(clamp((S.p - .3) * 2)) * 600, GY, S.p > .3, t);
+    else if (S.s < 9 || S.s === 13) cat(HOME - 300, GY, false, t);
+    // pressure arrows on skis
+    if (S.s === 7 && S.p > .35) for (let i = 0; i < 6; i++) arrow(HOME - 170 + i * 60, GY - 70, 0, 50, '#3a8dde', 5);
+    // motor exhaust
+    if (S.s >= 8 && S.s !== 13) smoke(cx - 250, GY - 140 + (S.s >= 7 ? -56 : 0), -120, -40, t * 1.6, 4, false, .5);
+    // speed lines
+    if (moving && S.s !== 11) { X.strokeStyle = 'rgba(30,40,70,.35)'; X.lineWidth = 5; for (let i = 0; i < 5; i++) { const yy = GY - 60 - i * 60; const off = (t * 900 + i * 90) % 300; X.beginPath(); X.moveTo(cx - 280 - off, yy); X.lineTo(cx - 380 - off, yy); X.stroke(); } }
+    // water splash in turns
+    if (S.s === 11 && S.p < .55) for (let i = 0; i < 10; i++) { const ph = (t * 1.5 + i / 10) % 1; circ(cx - 10 + (i - 5) * 18 * ph * 3, GY + r.by - 160 - Math.sin(ph * Math.PI) * 120, 7); X.fillStyle = '#6fb3e0'; X.fill(); }
+    // brake disc spark
+    if (S.s === 10 && S.p < .35) for (let i = 0; i < 8; i++) { circ(cx + 150 + rnd(i + Math.floor(t * 20)) * 60, GY - 10 - rnd(i * 3 + Math.floor(t * 20)) * 30, 3); X.fillStyle = '#ffcc33'; X.fill(); }
+  }
+  // confetti on congratulations
+  if (S.s === 12) {
+    X.restore(); X.save();
+    for (let i = 0; i < 90; i++) { const x = rnd(i) * W, y = ((S.lt * (200 + rnd(i + 5) * 300)) + rnd(i + 9) * 300) - 300; X.fillStyle = ['#ff8a1f', '#ffd34d', '#3a8dde', '#d63b3b', '#3fb26b'][i % 5]; X.save(); X.translate(x, y); X.rotate(S.lt * 6 + i); X.fillRect(-6, -3, 12, 6); X.restore(); }
+  }
+  X.restore();
+  snowfall(t);
+  // vignette
+  const v = X.createRadialGradient(360, 640, 400, 360, 640, 900); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,30,.28)'); X.fillStyle = v; X.fillRect(0, 0, W, H);
+  // scene-13 ending: cut flash
+}
+window.init = tl => { TL = tl; };
+window.frame = t => { render(t); return C.toDataURL('image/jpeg', 0.9); };
+</script></body></html>
