@@ -23,7 +23,7 @@ for l in tl["lines"]:
     for k, g in enumerate(groups):
         s = g[0][1]; e = groups[k + 1][0][1] if k + 1 < len(groups) else g[-1][2] + 0.25
         txt = " ".join(("{\\c&H1F8AFF&}" + w.upper() + "{\\c&HFFFFFF&}") if re.sub(r"[^\wё]", "", w, flags=re.I) in key else w.upper() for w, _, _ in g)
-        fs = "\\fs58" if len(" ".join(w for w,_,_ in g)) > 13 else ""
+        fs = "\\fs58" if len(" ".join(w for w,_,_ in g)) > 15 else ""
         L.append(f"Dialogue: 0,{t(s)},{t(e)},S,{{{fs}\\fad(40,0)\\t(0,90,\\fscx112\\fscy112)\\t(90,180,\\fscx100\\fscy100)}}{txt}")
 open("subs.ass", "w").write("\n".join(L))
 print([round(l["start"],2) for l in tl["lines"]])
