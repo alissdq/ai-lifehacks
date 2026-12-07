@@ -34,7 +34,7 @@
 
 ## Голос за кадром
 
-Мужской, 40–50 лет, спокойный, чуть ироничный, тёплый, говорит коротко и чётко.
+**Выбран голос: Lev Lavrin — Energetic Video Explainer** (ElevenLabs, voice_id `6Pm064JKx8KhPSIAdbHd`, модель eleven_multilingual_v2): бодрый лёгкий баритон, быстрый темп, без пауз.
 Описание для генерации голоса: *«Calm warm Russian male narrator, 45 years old, slightly ironic, documentary style, clear diction, unhurried»*.
 
 ## Формула сценария
