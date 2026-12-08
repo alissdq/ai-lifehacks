@@ -204,7 +204,7 @@ export function buildWorld(scene) {
   put('street_lamp_01', 41.5, -6.9, 1, Math.PI / 2); put('street_lamp_01', 101, -6.9, 1, Math.PI / 2);
   put('metal_jerrycan', 4.2, 14.2, 1, .6);
   // stump in the yard (samovar stands on it in the opening)
-  W.stump = mesh(cyl(.32, .38, .55, 18), pbr('bark_brown_02', 1, .5), 1.1, .275, 11.0, scene); mesh(cyl(.3, .3, .02, 18), M(0xc9a57a), 1.1, .56, 11.0, scene);
+  W.stump = mesh(cyl(.32, .38, .55, 18), pbr('bark_brown_02', 1, .5), 1.1, .275, 11.0, scene); W.stump.add(mesh(cyl(.3, .3, .02, 18), M(0xc9a57a), 0, .285, 0, null));
   // hill for the opening shot ("только с горки")
   const hill = mesh(sph(20, 48), snowM, -66, -14, 0, scene); hill.scale.set(1, 1, .8);
   W.hill = { cx: -66, cy: -14, r: 20 };

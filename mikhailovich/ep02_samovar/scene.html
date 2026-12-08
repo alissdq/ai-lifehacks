@@ -187,7 +187,7 @@ const SHOTS = [
   [LS[11], t => { const c = m.root.position; return { p: V(40.5, 1.6, 5.9), l: V(lerp(c.x, 34, .45), 1.4, lerp(0, -9, .45)), fov: 56 }; }],
   [LS[12], t => ({ p: Lw(.3, 1.0, 2.9), l: Lw(-.4, .55, .3), fov: 42 })],
   [61.0, t => ({ p: V(39.2, 1.6, 5.4), l: V(34.0, 1.2, -3.0), fov: 46 })],
-  [61.9, t => ({ p: V(37.7, 1.62, -10.4), l: V(34.6, 1.0, 0), fov: 50 })],
+  [61.9, t => ({ p: V(37.9, 1.38, -10.42), l: V(34.6, 1.1, 0), fov: 50 })],
   [LS[13], t => ({ p: Lw(2.0, 1.25, 2.3), l: Lw(.1, 1.15, 0), fov: 40 })],
   [LS[14], t => ({ p: Lw(1.3, 1.9, 1.9), l: Lw(.2, 1.5, 0), fov: 42 })],
   [LS[15], t => ({ p: Lw(1.5, 1.55, 2.4), l: Lw(-.35, 1.45, 0), fov: 42 })],
@@ -204,6 +204,7 @@ const SHOTS = [
 function shotAt(t) { let i = 0; while (i < SHOTS.length - 1 && t >= SHOTS[i + 1][0]) i++; return i; }
 
 // ---------------- frame ----------------
+const PIX = new Uint8Array(W * H * 4), raw = document.createElement('canvas'); raw.width = W; raw.height = H; const rawCtx = raw.getContext('2d'), IMG = rawCtx.createImageData(W, H);
 const VIG = (() => { const g = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); return g; })();
 window.frame = (t) => {
   const si = shotAt(t), st = SHOTS[si][0];
@@ -380,7 +381,9 @@ window.frame = (t) => {
 
   renderer.setRenderTarget(null); renderer.clear(true, true, true); renderer.render(scene, camera);
   // ---- 2D overlay ----
-  ctx.filter = 'saturate(1.12) contrast(1.06)'; ctx.drawImage(renderer.domElement, 0, 0); ctx.filter = 'none';
+  { const gl = renderer.getContext(); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, PIX); const row = W * 4;
+    for (let y = 0; y < H; y++) IMG.data.set(PIX.subarray((H - 1 - y) * row, (H - y) * row), y * row); rawCtx.putImageData(IMG, 0, 0); }
+  ctx.filter = 'saturate(1.12) contrast(1.06)'; ctx.drawImage(raw, 0, 0); ctx.filter = 'none';
   ctx.fillStyle = VIG; ctx.fillRect(0, 0, W, H);
   const CARDS = [
     { kind: 'pressure', title: 'Давление', legend: ['пар давит на стенки', 'крышка держит'], t0: 20.9, t1: 23.8 },
