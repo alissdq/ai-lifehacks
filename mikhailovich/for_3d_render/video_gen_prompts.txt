@@ -1,0 +1,149 @@
+ГЕНЕРАЦИЯ ВИДЕО С НУЛЯ — «ИЗ САМОВАРА В ПАРОВОЗ»
+Стиль как у «Записки Серёги». Вертикально 9:16.
+
+КАК ПОЛЬЗОВАТЬСЯ
+1. Сначала сгенерируй КАРТИНКУ персонажа по промту «ПЕРСОНАЖ» (раздел A) — выбери лучшую.
+2. Каждую сцену генерируй как image-to-video: загружай эту картинку персонажа как референс
+   (Character reference / Elements / Ingredients — как называется в сервисе), чтобы дед был одинаковый.
+3. К КАЖДОЙ сцене в начало вставляй блок «СТИЛЬ» (раздел B), потом текст сцены.
+4. Голос, субтитры, карточки и музыку не генерируй — наложим потом из нашей версии (текст и тайминги уже есть).
+5. Длина клипа — 5 или 10 сек, как указано. Без текста на экране.
+
+────────────────────────────────────────
+A. ПЕРСОНАЖ (сначала картинка, 9:16)
+────────────────────────────────────────
+Character sheet, full body, front view, stylized 3D cartoon character in Pixar / Blender Cycles style:
+"Mikhailovich" — a kind, clever old Russian village grandpa inventor, about 70 years old, short and stocky,
+cute toy-like proportions with a big head. Round black wire glasses, big fluffy white mustache, rosy cheeks,
+small smiling mouth, bushy white eyebrows. Green tweed flat cap, red knitted wool scarf with zigzag pattern,
+blue quilted padded winter jacket, dark wool trousers, brown felt boots (valenki), brown knitted mittens.
+Soft subsurface skin, detailed fabric textures, warm soft studio lighting, plain dark blue background.
+
+Второй персонаж (для финала):
+Stylized 3D cartoon character, Pixar style: "Tolik" — Mikhailovich's old friend, tall thin village man
+with grey stubble, brown fur ushanka hat with ear flaps, brown sheepskin coat, red scarf, felt boots.
+Same style and proportions as Mikhailovich.
+
+────────────────────────────────────────
+B. СТИЛЬ (вставлять в начало КАЖДОЙ сцены)
+────────────────────────────────────────
+Vertical 9:16, stylized 3D animated cartoon, Pixar / Blender Cycles render, cozy and cinematic.
+Small snowy Russian village on a winter evening at blue hour: dark blue sky, gentle falling snow,
+snow-covered fir trees, wooden log houses with carved white window frames and warm glowing windows,
+old wooden fences, street lamps. Strong colour contrast: cold blue ambient light vs warm orange glow
+from lamps, windows and the samovar fire. Soft global illumination, soft shadows, light fog in the distance,
+shallow depth of field with blurred background, rich detailed textures (log wood, fluffy snow, shiny brass,
+knitted wool, padded fabric). Smooth camera motion, consistent character, no text, no subtitles, no logos.
+
+────────────────────────────────────────
+C. СЦЕНЫ (по порядку, в скобках — реплика диктора и время)
+────────────────────────────────────────
+
+01 (5 сек) «Если поставить самовар на тележку, получится паровоз...»
+Hero shot: Mikhailovich proudly rides a finished homemade locomotive along wooden rails through the village —
+a shiny brass samovar on a wooden garden cart with spoked iron wheels, steam piston and rods on the side,
+a small cabin made from an old green door, puffing white steam and a whistle. Low angle, camera tracks alongside,
+warm glow from the firebox.
+
+02 (5 сек) «...Правда, поедет он только с горки.»
+Wide shot: an empty wooden garden cart with a samovar on it slowly rolls down a small snowy hill by itself,
+Mikhailovich runs after it waving his arms. Comedic, gentle.
+
+03 (5 сек) «Михайлович просто хотел попить чаю у Толика.»
+Inside a cozy log house kitchen in the evening: Mikhailovich sits at a wooden table, looks at a big shiny brass
+samovar, then at a framed photo of his friend Tolik, and smiles with an idea. Warm lamp light, steam from the samovar.
+
+04 (5 сек) «Но Толик живёт на другом конце деревни, а самовар тяжёлый.»
+Very high wide shot over the snowy village street at dusk: Mikhailovich's house at one end, Tolik's house tiny at the
+far end, a long snowy road between them. Then cut close: Mikhailovich tries to lift the heavy samovar and strains.
+
+05 (5 сек) «Поэтому Михайлович ставит самовар на садовую тележку.»
+In a snowy yard by a woodshed, Mikhailovich places the brass samovar onto an old wooden four-wheeled garden cart
+and ties it with rope. A tree stump with an axe nearby, warm light from the shed door.
+
+06 (5 сек) «Вода закипает, но пар просто улетает в трубу.»
+Close-up: the samovar on the cart, burning coals glowing orange inside, water boils, white steam rises out of the
+top chimney pipe into the cold blue air. Mikhailovich warms his mittens next to it.
+
+07 (10 сек) «Тогда он закрывает трубу крышкой. Пару некуда деваться, и давление в котле растёт.»
+Mikhailovich puts a metal lid on top of the samovar chimney. The samovar starts to tremble slightly, a pressure
+gauge needle rises, tiny wisps of steam hiss from the seams. Close-up, tense comedic moment.
+
+08 (5 сек) «Пар идёт по трубке в железный цилиндр и толкает поршень.»
+Cutaway view (cross-section, like an engineering animation inside a cartoon): a copper pipe from the samovar leads
+to a rusty iron cylinder mounted on the cart; inside the cut-open cylinder white steam pushes a piston forward.
+
+09 (5 сек) «Поршень через шатун крутит колесо. Тележка поехала!»
+Side close-up: the piston rod pushes a connecting rod attached to a crank on the spoked wheel, the wheel turns,
+the cart starts to move forward. Mikhailovich, sitting on the cart, raises his hands in joy.
+
+10 (5 сек) «Правда, через полоборота колесо встаёт...»
+The wheel turns half a revolution and stops dead, the cart jerks, Mikhailovich bumps forward, his cap slides over
+his glasses. Comedic.
+
+11 (10 сек) «Поэтому появляется золотник. Он пускает пар то с одной, то с другой стороны...»
+Cutaway cross-section of the cylinder with a sliding valve on top: steam alternately enters from the left and from the
+right side of the piston, the piston moves back and forth smoothly, the wheel spins continuously.
+
+12 (5 сек) «Тележка разгоняется и едет прямо в забор.»
+The steam cart speeds down the snowy village street and crashes straight into a wooden fence, snow bursts from the
+fence, Mikhailovich sits in a snowdrift with snow on his cap, glasses crooked, still smiling.
+
+13 (10 сек) «Поэтому Михайлович прокладывает рельсы из старых досок, а на колёса ставит бортики.»
+Mikhailovich lays rails made of long old wooden planks along the snowy street in the evening light, then the cart's
+wheels with added metal flanges sit on the planks and roll smoothly along them. Camera follows the rails.
+
+14 (5 сек) «Вот и магазин. Михайлович хочет купить сушек к чаю...»
+A small village shop with a glowing sign «ПРОДУКТЫ», warm light from windows, bagels (sushki) on strings in the window.
+Mikhailovich on the steam cart approaches, a thought bubble with sushki above his head.
+
+15 (5 сек) «...но тормозов нет, и он проезжает мимо.»
+The cart rolls past the shop, Mikhailovich turns his head back looking sadly at the shop window as it drifts away.
+
+16 (5 сек) «Поэтому появляется тормоз: рычаг прижимает деревянную колодку к колесу.»
+Close-up of the wheel: Mikhailovich pulls a long wooden lever, a wooden brake block presses against the iron wheel,
+sparks and snow fly, the cart stops right in front of the shop.
+
+17 (5 сек) «Тележка снова разгоняется, давление растёт, и крышку срывает.»
+The cart speeds again, the samovar shakes, then the lid shoots off the top with a big puff of steam high into the
+night sky. Mikhailovich ducks.
+
+18 (5 сек) «Поэтому появляется предохранительный клапан...»
+Close-up: a small brass safety valve on top of the samovar pops open by itself and releases a neat jet of steam,
+then closes. Calm and satisfying.
+
+19 (5 сек) «Но на ветру огонь в самоваре почти гаснет.»
+Wind and snow blow hard, the orange coals inside the samovar fade to dim red. Mikhailovich shivers and looks worried.
+
+20 (10 сек) «Поэтому отработанный пар он выпускает в трубу... угли разгораются...»
+Cutaway: exhaust steam from the cylinder goes through a pipe up into the samovar chimney, pulling air through the coals;
+the coals blaze bright orange, sparks rise. The cart speeds up, the faster it goes the brighter the fire.
+
+21 (5 сек) «А чтобы куры уходили с рельсов, появляется свисток.»
+Chickens stand on the wooden rails in the snow. Mikhailovich pulls a cord, a brass whistle blows a puff of steam,
+chickens flap and jump off the rails comically.
+
+22 (5 сек) «На стыках досок Михайловича подбрасывает. Поэтому под рамой появляются пружины.»
+The cart bumps on plank joints, Mikhailovich bounces up in his seat; then a close-up of metal leaf springs under the
+frame absorbing the bumps, the ride becomes smooth.
+
+23 (5 сек) «А от ветра и снега он строит кабину из старой двери.»
+Mikhailovich attaches an old green wooden door with a small window as a cabin roof and wall over his seat,
+snow now falls on the cabin instead of him. Cozy.
+
+24 (5 сек) «Поздравляем! Михайлович построил паровоз.»
+Beautiful hero shot: the finished samovar locomotive with cabin, whistle and springs puffing steam on wooden rails
+through the glowing evening village, camera slowly orbits, falling snow, warm windows. Epic but cozy.
+
+25 (5 сек) «Только Толика дома нет...»
+Mikhailovich arrives at Tolik's log house, knocks on the door. Nobody answers. A paper note is pinned on the door.
+
+26 (5 сек) «...Он ушёл пить чай к Михайловичу.»
+Cut to Mikhailovich's own house: through the warm glowing window we see Tolik in his ushanka sitting alone at the table
+with a teapot and cups, waiting. Funny ending, camera slowly pushes in to the window.
+
+────────────────────────────────────────
+NEGATIVE PROMPT (если есть поле)
+────────────────────────────────────────
+text, subtitles, letters, watermark, logo, low poly, flat lighting, daylight, plastic look, blurry, flicker,
+deformed hands, extra fingers, extra limbs, distorted face, character changes between shots, realistic photo
