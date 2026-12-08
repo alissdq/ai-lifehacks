@@ -1,0 +1,8 @@
+ПОЛНЫЙ ПРОМТ:
+Restyle this video as a high-quality 3D animated cartoon, Pixar/Blender Cycles look. Keep the exact same camera movement, timing, characters and objects. Style: cozy stylized 3D, soft global illumination, warm cinematic lighting, realistic soft shadows, shallow depth of field with blurred background, rich detailed textures (weathered wood, fluffy snow, brass with reflections, knitted wool scarf, padded jacket fabric). Scene: snowy Russian village in winter, wooden log houses with carved window frames, snow-covered fir trees, light snowfall, soft fog in the distance. Golden hour / early evening, blue cold ambient light contrasting with warm orange glow from the samovar fire and house windows. Main character: friendly old grandpa with round glasses, big white mustache, rosy cheeks, green flat cap, red knitted scarf, blue padded jacket, cute toy-like proportions, expressive face. Machine: shiny brass samovar mounted on an old wooden cart with spoked iron wheels, steam piston and rods, puffing white steam. Quality: 4K, sharp details, smooth motion, no flicker, consistent characters between frames. Keep all on-screen text and subtitles unchanged.
+
+КОРОТКИЙ ПРОМТ:
+High-quality 3D animated cartoon, Pixar style, Blender Cycles render. Keep same camera, timing, characters. Cozy snowy Russian village at dusk, log houses, snowy fir trees, light snowfall. Warm orange glow vs cold blue light, soft shadows, depth of field, detailed textures. Old grandpa with round glasses, white mustache, green cap, red scarf, blue jacket. Shiny brass samovar on wooden cart with steam piston. Smooth, no flicker.
+
+NEGATIVE PROMPT:
+low poly, flat lighting, blocky shapes, plastic look, blurry, flicker, distorted faces, extra limbs, changed text
