@@ -39,7 +39,7 @@ export function buildWorld(scene) {
   const roofM = pbr('grey_roof_01', 3, 2), trim = M(0xf1eee6, { roughness: .7 }), trim2 = M(0xd8c9a0, { roughness: .7 });
   const snowCap = M(0xf7f9fc, { roughness: .9 }), glass = M(0x1d2731, { metalness: .6, roughness: .06 });
   const brick = pbr('red_brick_03', 3, 2), brickSmall = pbr('red_brick_03', .6, 1.2), plank = pbr('weathered_planks', 1, 1);
-  const glow = M(0xffd9a0, { emissive: 0xffb860, emissiveIntensity: .9 }), curtain = M(0xf4f1ea, { roughness: .9 });
+  const glow = M(0xffc070, { emissive: 0xff9a3c, emissiveIntensity: 2.4 }), curtain = M(0xf4f1ea, { roughness: .9 });
   W.mats = { snowCap, trim, glass, plank };
 
   // carved window frame (nalichnik) facing +z
@@ -73,7 +73,7 @@ export function buildWorld(scene) {
     const roofG = new THREE.Group(); roofG.rotation.y = Math.PI / 2; roofG.position.y = .35; g.add(roofG); roofG.userData.sid = sid;
     gableRoof(roofG, d, w, h, rh, roofM);
     const nWin = o.win || 3;
-    for (let i = 0; i < nWin; i++) windowAt(g, -w / 2 + (i + .5) * w / nWin, h * .55 + .4, d / 2, rnd(k + i) > .45, o.trim || (k % 3 ? trim : trim2));
+    for (let i = 0; i < nWin; i++) windowAt(g, -w / 2 + (i + .5) * w / nWin, h * .55 + .4, d / 2, rnd(k + i) > .12, o.trim || (k % 3 ? trim : trim2));
     const ch = mesh(box(.55, 1.6, .55), brickSmall, w * .22, h + rh * .7 + .35, -d * .1, g); mesh(box(.65, .14, .65), snowCap, w * .22, h + rh * .7 + 1.18, -d * .1, g);
     if (rnd(k + 9) > .5) { const a = new THREE.Group(); a.position.set(-w * .25, h + rh + .35, 0); g.add(a); mesh(cyl(.02, .02, 1.6, 6), M(0x555555), 0, .8, 0, a); for (let i = 0; i < 4; i++) mesh(cyl(.012, .012, .7 - i * .12, 5), M(0x555555), 0, 1.0 + i * .18, 0, a).rotation.z = Math.PI / 2; }
     // snow drift along the front wall
@@ -202,6 +202,7 @@ export function buildWorld(scene) {
   put('painted_wooden_bench', 30.5, -7.6, 1, 0); put('wooden_barrels_01', 39.5, -7.8, 1, .4); put('wooden_crate_01', 38.6, -7.5, 1.4, .3);
   put('old_tyre', -4.5, 7.6, 1.3, 0); put('wooden_bucket_01', 3.6, 13.6, 1.2, 0);
   put('street_lamp_01', 41.5, -6.9, 1, Math.PI / 2); put('street_lamp_01', 101, -6.9, 1, Math.PI / 2);
+  for (const x of [41.5, 101]) { const l = new THREE.PointLight(0xffb060, 14, 16, 1.4); l.position.set(x, 4.2, -5.6); scene.add(l); const bulb = mesh(sph(.22, 10, 8), M(0xffd090, { emissive: 0xffa040, emissiveIntensity: 3 }), x, 4.3, -5.6, scene, false); }
   put('metal_jerrycan', 4.2, 14.2, 1, .6);
   // stump in the yard (samovar stands on it in the opening)
   W.stump = mesh(cyl(.32, .38, .55, 18), pbr('bark_brown_02', 1, .5), 1.1, .275, 11.0, scene); W.stump.add(mesh(cyl(.3, .3, .02, 18), M(0xc9a57a), 0, .285, 0, null));

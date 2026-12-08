@@ -14,7 +14,7 @@ import { UI_W, UI_H, buildChunks, drawSubs, drawCard, drawBubble } from './js/ui
 const W = UI_W, H = UI_H;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; document.body.appendChild(renderer.domElement);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(38, W / H, .05, 600);
 const out = document.createElement('canvas'); out.width = W; out.height = H; const ctx = out.getContext('2d');
 
@@ -87,12 +87,18 @@ manager.onLoad = async () => {
   if (inited) return; inited = true;
   const words = await (await fetch('words.json')).json(); chunks = buildChunks(words);
   buildMotion();
-  scene.environment = hdr; scene.background = hdr; scene.backgroundBlurriness = .04; scene.environmentIntensity = 1.0;
-  scene.fog = new THREE.Fog(0xd8dde3, 25, 130);
-  sun = new THREE.DirectionalLight(0xfff2e0, 1.25); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  scene.environment = hdr; scene.environmentIntensity = .16;
+  { // night sky gradient + stars (Seryoga look: cold blue night, warm orange lights)
+    const c = document.createElement('canvas'); c.width = 64; c.height = 512; const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#060c1f'); gr.addColorStop(.55, '#142246'); gr.addColorStop(1, '#2c406e');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 512); const st = new THREE.CanvasTexture(c); st.colorSpace = THREE.SRGBColorSpace; scene.background = st; }
+  scene.fog = new THREE.Fog(0x22325a, 25, 110);
+  scene.add(new THREE.HemisphereLight(0x5f7cc0, 0x141a2a, .55));
+  sun = new THREE.DirectionalLight(0x9fb8ff, .55); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 70 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; scene.add(sun, sun.target);
   WD = buildWorld(scene);
   m = buildMachine(); scene.add(m.root);
+  { const lan = new THREE.PointLight(0xffa04a, 5.5, 8, 1.6); lan.position.set(.4, 2.4, .9); m.root.add(lan); } // warm lantern near Mikh
   m.parts.cylinder.add(m.pistonRod); m.parts.cylinder.add(m.cross);
   for (const k of ['lid', 'valve', 'whistle']) basePos[k] = m.parts[k].position.clone();
   for (const k of Object.keys(T)) hl[k] = makeHighlight(m.parts[k]);
@@ -101,6 +107,7 @@ manager.onLoad = async () => {
   necklace = new THREE.Group(); necklace.position.set(0, .6, .05); MK.torso.add(necklace);
   for (let i = 0; i < 13; i++) { const a = -.3 + i / 12 * (Math.PI + .6); const r = mesh(new THREE.TorusGeometry(.045, .02, 8, 14), M(0xc07a35, { roughness: .6 }), Math.cos(a) * .26, -Math.sin(a) * .1 - .05, Math.sin(a) * .22, necklace); r.rotation.set(Math.random() * 0 + .3 * i, a, .4); }
   TOL = makeMikh({ ushanka: true, noGlasses: true, jacket: '#6a5038', hair: 0x9a8a78 }); TOL.root.scale.setScalar(.9); scene.add(TOL.root);
+  { const pl = new THREE.PointLight(0xffa850, 8, 7, 1.5); pl.position.set(.8, 2.3, 1.2); TOL.root.add(pl); } // porch lamp glow on Tolik
   SELLER = makeMikh({ noGlasses: true, jacket: '#e8e6e0', hair: 0x6a4630 }); SELLER.cap.visible = false; SELLER.root.scale.setScalar(.88);
   SELLER.scarfTail.visible = false; SELLER.root.position.set(36.3, 0, -9.6); scene.add(SELLER.root);
   pose(SELLER, { arms: [[-.5, .1, -1.2], [-.5, .1, -1.2]] });
@@ -264,7 +271,7 @@ window.frame = (t) => {
   if (t >= 73.3 && t < 81.4) fire = lerp(1, .18, smooth(73.3, 75.0, t));
   if (t >= 81.4 && t < LS[17]) fire = lerp(.18, 1.6, smooth(81.4, 83.0, t)) * (1 + .12 * Math.sin(t * 23));
   if (t >= LS[17]) fire = 1.3 + .1 * Math.sin(t * 23);
-  m.fireM.color.setRGB(1 * Math.min(1, .35 + fire * .65), .48 * Math.min(1.4, fire), .12 * fire); m.fireLight.intensity = 2.2 * fire;
+  m.fireM.color.setRGB(1 * Math.min(1, .35 + fire * .65), .48 * Math.min(1.4, fire), .12 * fire); m.fireLight.intensity = 7 * fire; m.fireLight.distance = 4.5;
 
   // rails (cascade)
   const vis = t >= T_RAILS, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = V(1, 1, 1); const cnt = [0, 0];
@@ -384,7 +391,7 @@ window.frame = (t) => {
   // ---- 2D overlay ----
   { const gl = renderer.getContext(); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, PIX); const row = W * 4;
     for (let y = 0; y < H; y++) IMG.data.set(PIX.subarray((H - 1 - y) * row, (H - y) * row), y * row); rawCtx.putImageData(IMG, 0, 0); }
-  ctx.filter = 'saturate(1.12) contrast(1.06)'; ctx.drawImage(raw, 0, 0); ctx.filter = 'none';
+  ctx.filter = 'saturate(1.18) contrast(1.08)'; ctx.drawImage(raw, 0, 0); ctx.filter = 'none';
   ctx.fillStyle = VIG; ctx.fillRect(0, 0, W, H);
   const CARDS = [
     { kind: 'pressure', title: 'Давление', legend: ['пар давит на стенки', 'крышка держит'], t0: 20.9, t1: 23.8 },
