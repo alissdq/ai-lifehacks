@@ -4,7 +4,7 @@
 </head><body><script type="module">
 // Episode 2 v2: "Из самовара в паровоз". Deterministic: window.frame(t) renders time t and returns a JPEG data URL.
 import * as THREE from 'three';
-import { manager, rgbeLoader, loadModel, model, V, preloadTex, clamp, lerp, ease, easeOut, easeBack, smooth, rnd, mesh, box, cyl, sph, M, canvasTex } from './js/util.js';
+import { manager, rgbeLoader, loadModel, model, V, preloadTex, pbr, clamp, lerp, ease, easeOut, easeBack, smooth, rnd, mesh, box, cyl, sph, M, canvasTex } from './js/util.js';
 import { buildWorld, onPath, sAtX, PATH_LEN, path } from './js/world.js';
 import { makeMikh, pose, blinkAt } from './js/people.js';
 import { buildMachine, updateMech, WR, AX, DECK, CRZ } from './js/machine.js';
@@ -82,7 +82,9 @@ function sushkiImage() {
   return c;
 }
 
+let inited = false;
 manager.onLoad = async () => {
+  if (inited) return; inited = true;
   const words = await (await fetch('words.json')).json(); chunks = buildChunks(words);
   buildMotion();
   scene.environment = hdr; scene.background = hdr; scene.backgroundBlurriness = .04; scene.environmentIntensity = 1.0;
@@ -108,7 +110,7 @@ manager.onLoad = async () => {
   railData = []; const L1 = sAtX(160);
   for (let s = 0.2; s < L1; s += 1.2) for (const z of [-.5, .5]) railData.push({ s: s + .6, z, kind: 0 });
   for (let s = .5; s < L1; s += .9) railData.push({ s, z: 0, kind: 1 });
-  const boardM = new THREE.MeshStandardMaterial({ map: (() => { const tx = new THREE.TextureLoader(manager).load('assets/tex/weathered_planks_diff.jpg'); tx.colorSpace = THREE.SRGBColorSpace; return tx; })(), color: 0xc8b49a, roughness: .9 });
+  const boardM = pbr('weathered_planks', 1, .15, { color: 0xc8b49a, roughness: .9 });
   rails = [new THREE.InstancedMesh(box(1.18, .06, .13), boardM, railData.filter(r => !r.kind).length), new THREE.InstancedMesh(box(.16, .05, 1.35), boardM, railData.filter(r => r.kind).length)];
   rails.forEach(r => { r.receiveShadow = true; r.castShadow = true; r.frustumCulled = false; scene.add(r); });
   // flows / arrows on the machine
