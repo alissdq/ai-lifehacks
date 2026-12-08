@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const W = 720, H = 1280;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+function rnd0(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function canvasTex(w, h, draw, srgb = true) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function rep(t, x, y) { const c = t.clone(); c.repeat.set(x, y); c.needsUpdate = true; return c; }
+const skyTex = canvasTex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#8e9fb2'); gr.addColorStop(.55, '#c3ccd6'); gr.addColorStop(1, '#e4e8ec'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+const grainTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, w, h); let k = 0;
+  for (let y = 0; y < h; y += 32) { g.fillStyle = `rgba(0,0,0,${.05 + rnd0(y) * .08})`; g.fillRect(0, y, w, 32); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y, w, 2); }
+  for (let i = 0; i < 260; i++) { const y = rnd0(i + 7) * h, x = rnd0(i + 99) * w; g.strokeStyle = `rgba(60,35,15,${.08 + rnd0(i + 3) * .14})`; g.lineWidth = .6 + rnd0(i) * 1.4; g.beginPath(); g.moveTo(x - 80, y); g.bezierCurveTo(x - 30, y + (rnd0(i + 5) - .5) * 6, x + 30, y - (rnd0(i + 6) - .5) * 6, x + 80, y); g.stroke(); }
+  for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(70,40,20,.25)'; g.beginPath(); g.ellipse(rnd0(i + 50) * w, rnd0(i + 60) * h, 4, 2.5, 0, 0, 7); g.fill(); }
+});
+const snowTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#f3f6f9'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 160; i++) { const x = rnd0(i) * w, y = rnd0(i + 300) * h, r = 20 + rnd0(i + 600) * 70; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(150,170,195,${.05 + rnd0(i + 9) * .07})`); gr.addColorStop(1, 'rgba(150,170,195,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  for (let i = 0; i < 5000; i++) { g.fillStyle = rnd0(i + 1000) > .5 ? 'rgba(255,255,255,.9)' : 'rgba(140,160,185,.18)'; g.fillRect(rnd0(i + 2000) * w, rnd0(i + 3000) * h, 1.5, 1.5); }
+});
+const roadTex = canvasTex(512, 256, (g, w, h) => {
+  g.drawImage(snowTex.image, 0, 0, w, h);
+  for (const y0 of [60, 196]) for (let i = 0; i < 6; i++) { g.strokeStyle = `rgba(120,130,145,${.10 + rnd0(i + y0) * .08})`; g.lineWidth = 10 + rnd0(i + y0 + 1) * 10; g.beginPath(); g.moveTo(0, y0 + (rnd0(i + y0 + 2) - .5) * 16); g.lineTo(w, y0 + (rnd0(i + y0 + 3) - .5) * 16); g.stroke(); }
+  for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(110,125,145,.14)'; g.beginPath(); g.ellipse(rnd0(i + 70) * w, 100 + rnd0(i + 80) * 60, 7, 4, 0, 0, 7); g.fill(); }
+});
+const fabricTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#ececec'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(0,0,0,${rnd0(i) * .12})`; g.fillRect(rnd0(i + 1) * w, rnd0(i + 2) * h, 1, 1); } for (let y = 0; y < h; y += 16) { g.fillStyle = 'rgba(0,0,0,.07)'; g.fillRect(0, y, w, 2); } });
+scene.background = skyTex;
+scene.fog = new THREE.Fog(0xd3dbe3, 14, 55);
+const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 200);
+const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .55;
+
+// ---------- lights ----------
+scene.add(new THREE.HemisphereLight(0xdbe5f0, 0x8a95a3, 1.75));
+const sun = new THREE.DirectionalLight(0xfff4e6, 1.25);
+sun.position.set(-8, 14, 10); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 });
+scene.add(sun); scene.add(sun.target);
+
+// ---------- helpers ----------
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .8, ...o });
+const mats = {
+  snow: M(0xffffff, { roughness: .95, map: rep(snowTex, 2, 2) }), skin: M(0xeab996, { roughness: .65 }), jacket: M(0x2c4a78, { map: fabricTex }),
+  boots: M(0x8d9097, { roughness: 1 }), pants: M(0x2b2b33), red: M(0xc8332f), cap: M(0x2f5a36),
+  grey: M(0xdedfe2), dark: M(0x1b1b20), brass: M(0xc79a3c, { metalness: .8, roughness: .36 }),
+  iron: M(0x4b5058, { metalness: .6, roughness: .45 }), wood: M(0x9a6a42, { map: grainTex }), wood2: M(0x6d4429, { map: grainTex }),
+  glove: M(0x6b4a2e), roof: M(0x5a6f86), steam: new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .6, roughness: 1, depthWrite: false }),
+};
+function mesh(geo, mat, x = 0, y = 0, z = 0, parent) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  if (parent) parent.add(m); return m;
+}
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const cyl = (rt, rb, h, s = 24) => new THREE.CylinderGeometry(rt, rb, h, s);
+const sph = (r, s = 24) => new THREE.SphereGeometry(r, s, s);
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = p => p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+const lerp = (a, b, p) => a + (b - a) * p;
+function rnd(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+// ---------- characters ----------
+function person(o) {
+  const g = new THREE.Group();
+  const jacket = M(o.jacket), capM = M(o.cap);
+  mesh(box(.2, .32, .26), mats.boots, -.13, .16, 0, g); mesh(box(.2, .32, .26), mats.boots, .13, .16, 0, g);
+  mesh(box(.46, .3, .3), mats.pants, 0, .46, 0, g);
+  const torso = mesh(new THREE.CapsuleGeometry(.3, .32, 8, 16), jacket, 0, .95, 0, g); torso.scale.set(1, 1, .85);
+  if (o.patches) { mesh(box(.1, .1, .02), M(0x3d5f95), .2, .9, .27, g); }
+  // arms (pivot at shoulder)
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const piv = new THREE.Group(); piv.position.set(s * .36, 1.2, 0); g.add(piv);
+    mesh(new THREE.CapsuleGeometry(.09, .34, 6, 12), jacket, 0, -.24, 0, piv);
+    mesh(sph(.1), mats.glove, 0, -.47, 0, piv);
+    piv.rotation.z = s * .18; arms.push(piv);
+  }
+  if (o.scarf) { const sc = mesh(new THREE.TorusGeometry(.2, .07, 10, 24), mats.red, 0, 1.3, 0, g); sc.rotation.x = Math.PI / 2; }
+  // head
+  const head = new THREE.Group(); head.position.set(0, 1.62, 0); g.add(head);
+  mesh(sph(.3), mats.skin, 0, 0, 0, head);
+  mesh(sph(.065), M(0xe0705d), 0, -.02, .3, head);
+  for (const s of [-1, 1]) {
+    mesh(sph(.032), mats.dark, s * .11, .06, .265, head);
+    const eb = mesh(box(.12, .04, .04), M(o.brow || 0xd6d8dc), s * .11, .14, .26, head); eb.rotation.z = -s * .12;
+    mesh(sph(.06), mats.skin, s * .3, 0, 0, head);
+  }
+  if (o.mustache) for (const s of [-1, 1]) { const m = mesh(sph(.1), mats.grey, s * .085, -.1, .25, head); m.scale.set(1.15, .55, .6); m.rotation.z = s * .35; }
+  if (o.glasses) {
+    for (const s of [-1, 1]) { const r = mesh(new THREE.TorusGeometry(.065, .011, 8, 24), mats.dark, s * .11, .06, .3, head); }
+    mesh(box(.08, .012, .012), mats.dark, 0, .07, .31, head);
+  }
+  // cap
+  if (o.capType === 'flat') {
+    const c = mesh(cyl(.31, .32, .12), capM, 0, .2, 0, head); c.scale.set(1, 1, 1.05);
+    const top = mesh(sph(.31), capM, 0, .24, 0, head); top.scale.set(1, .28, 1.05);
+    const brim = mesh(box(.42, .03, .2), capM, 0, .17, .3, head); brim.rotation.x = .25;
+    // pencil behind ear
+    const p = mesh(cyl(.014, .014, .22, 8), M(0xf2c84b), .3, .12, -.04, head); p.rotation.z = .9;
+  } else {
+    const c = mesh(cyl(.33, .33, .22), capM, 0, .2, 0, head);
+    mesh(box(.7, .08, .12), capM, 0, .06, 0, head); // ear flaps
+  }
+  g.userData = { arms, head };
+  return g;
+}
+
+// ---------- environment ----------
+const ground = mesh(new THREE.PlaneGeometry(400, 400, 1, 1), M(0xffffff, { roughness: .95, map: rep(snowTex, 70, 70), bumpMap: rep(snowTex, 70, 70), bumpScale: 1.5 }), 0, 0, 0, scene); ground.rotation.x = -Math.PI / 2;
+// snow bumps
+for (let i = 0; i < 60; i++) { const b = mesh(sph(1.5, 12), mats.snow, -30 + rnd(i) * 100, -1.1, -6 - rnd(i + 9) * 25, scene); b.scale.set(2 + rnd(i + 3) * 2, 1, 1.5); }
+// road (trodden snow)
+const road = mesh(new THREE.PlaneGeometry(200, 4), M(0xeef1f5, { roughness: 1, map: rep(roadTex, 30, 1), bumpMap: rep(roadTex, 30, 1), bumpScale: 2 }), 30, .005, 0, scene); road.rotation.x = -Math.PI / 2;
+
+function house(x, z, wcol, rcol, w = 5, d = 4, h = 3, rot = 0) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g);
+  mesh(box(w, h, d), M(wcol, { map: rep(grainTex, w / 1.6, h / 1.6) }), 0, h / 2, 0, g);
+  for (const cx of [-w / 2, w / 2]) for (const cz of [-d / 2, d / 2]) mesh(box(.16, h, .16), M(0xf0ede6), cx, h / 2, cz, g);
+  mesh(box(w + .3, .14, d + .3), M(0x6b6f75), 0, .07, 0, g);
+  const shape = new THREE.Shape(); shape.moveTo(-w / 2 - .4, 0); shape.lineTo(0, h * .6); shape.lineTo(w / 2 + .4, 0); shape.lineTo(-w / 2 - .4, 0);
+  const roof = mesh(new THREE.ExtrudeGeometry(shape, { depth: d + .6, bevelEnabled: false }), M(rcol), 0, h, -d / 2 - .3, g);
+  const snow = mesh(new THREE.ExtrudeGeometry(shape, { depth: d + .7, bevelEnabled: false }), mats.snow, 0, h + .12, -d / 2 - .35, g); snow.scale.set(.96, .5, 1);
+  for (const wx of [-w / 4, w / 4]) { mesh(box(1.1, 1.1, .06), M(0xf2efe8), wx, h * .55, d / 2 + .02, g); mesh(box(.86, .86, .07), M(0x34404c, { metalness: .4, roughness: .12 }), wx, h * .55, d / 2 + .03, g); mesh(box(.06, .86, .08), M(0xf2efe8), wx, h * .55, d / 2 + .04, g); mesh(box(.86, .06, .08), M(0xf2efe8), wx, h * .62, d / 2 + .04, g); mesh(box(1.2, .1, .16), mats.snow, wx, h * .55 - .58, d / 2 + .08, g); for (const sx of [-1, 1]) mesh(box(.32, 1.1, .05), M(wcol, { map: grainTex }), wx + sx * .74, h * .55, d / 2 + .03, g); }
+  mesh(box(.5, 1.2, .5), M(0x8a4b3a), w * .25, h * 1.45, 0, g);
+  return g;
+}
+function fence(x0, x1, z) { for (let x = x0; x <= x1; x += .45) mesh(box(.3, 1.2 + rnd(x * 7) * .12, .06), M(0xa98058, { map: grainTex }), x, .6, z, scene); mesh(box(x1 - x0 + .3, .12, .08), M(0x8e6a44, { map: grainTex }), (x0 + x1) / 2, .85, z + .05, scene); }
+function tree(x, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); scene.add(g);
+  mesh(cyl(.15, .2, 1), mats.wood2, 0, .5, 0, g);
+  for (let i = 0; i < 3; i++) { mesh(new THREE.ConeGeometry(1.3 - i * .3, 1.5, 10), M(0x2f5b46), 0, 1.3 + i * .8, 0, g); mesh(new THREE.ConeGeometry(1.0 - i * .25, .6, 10), mats.snow, 0, 1.75 + i * .8, 0, g); }
+}
+const barkM = M(0x4a3f38, { roughness: 1 }), birchM = M(0xe8e6e0, { roughness: .9 });
+function branch(parent, len, r, depth, seed, mat) {
+  const g = new THREE.Group(); parent.add(g);
+  const m = new THREE.Mesh(cyl(r * .6, r, len, 6), mat); m.position.y = len / 2; m.castShadow = depth > 2; g.add(m);
+  if (depth > 0) { const n = depth > 2 ? 3 : 2; for (let i = 0; i < n + 1; i++) { const c = branch(g, len * (.55 + rnd(seed + i) * .2), r * .6, depth - 1, seed * 3 + i * 17 + 1, mat); c.position.y = len * (.5 + rnd(seed + i + 40) * .5); c.rotation.z = (rnd(seed + i + 9) - .5) * 1.6; c.rotation.x = (rnd(seed + i + 19) - .5) * 1.3; c.rotation.y = rnd(seed + i + 29) * 6; } }
+  return g;
+}
+function birch(x, z, s = 1, mat = birchM) { const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); scene.add(g); branch(g, 2.6, .14, 4, Math.floor(x * 13 + z * 7 + 100), mat); }
+
+house(-3, -6, 0x9a6a45, 0x5a6f86, 6, 4.5, 3.2);     // Mikhailovich's house
+fence(-8, 2.5, -2.6);                               // his fence (crash target in yard? no — front fence)
+fence(4.5, 12, -2.6);
+house(14, -7, 0x6f8f6a, 0x7a4a3a);
+house(24, -7, 0x5f7ea8, 0x8a5a36, 5, 4, 3);
+house(34, -7.5, 0xa8745a, 0x4f6a5a);
+const tolikHouse = house(44, -6, 0x7fa071, 0x7a3e33, 6, 4.5, 3.2);
+for (let i = 0; i < 22; i++) tree(-14 + i * 3.6 + rnd(i) * 1.5, -14 - rnd(i + 5) * 6, .9 + rnd(i + 2) * .6);
+for (let i = 0; i < 8; i++) birch(-6 + i * 7 + rnd(i + 30) * 2, -3.6, 1 + rnd(i + 31) * .4, i % 2 ? birchM : barkM);
+for (let i = 0; i < 9; i++) birch(-9 + i * 7 + rnd(i + 70) * 3, -11 - rnd(i + 71) * 3, 1.3 + rnd(i + 72) * .5, barkM);
+for (let i = 0; i < 6; i++) birch(-4 + i * 9 + rnd(i + 80) * 3, 6 + rnd(i + 81) * 3, 1.1, i % 2 ? birchM : barkM);
+for (let i = 0; i < 10; i++) tree(-10 + i * 6 + rnd(i + 50) * 2, 9 + rnd(i + 60) * 4, .8);
+// crash fence that the cart hits in step 7 (yard fence across road at x≈5)
+const crashFence = new THREE.Group(); scene.add(crashFence); crashFence.position.x = 5.2;
+for (let z = -1.8; z <= 2; z += .45) mesh(box(.06, 1.2, .3), M(0xa98058, { map: grainTex }), 0, .6, z, crashFence);
+mesh(box(.08, .12, 4), M(0x9c7448), .05, .85, .1, crashFence);
+// stump with samovar (step 1)
+const stump = mesh(cyl(.35, .4, .6, 16), mats.wood, -1.2, .3, 1.4, scene);
+
+// ---------- the machine ----------
+const cart = new THREE.Group(); scene.add(cart);
+const parts = {};
+function part(name, build) { const g = new THREE.Group(); build(g); cart.add(g); parts[name] = g; g.visible = false; return g; }
+const WR = .3; // wheel radius
+part('platform', g => {
+  mesh(box(2.0, .1, 1.1), mats.wood, 0, .5, 0, g);
+  for (let x = -.9; x <= .9; x += .3) mesh(box(.02, .102, 1.1), mats.wood2, x, .5, 0, g);
+  mesh(box(.06, .5, .06), mats.wood2, -1.25, .75, .45, g); mesh(box(.06, .5, .06), mats.wood2, -1.25, .75, -.45, g); // handle posts
+  const h = mesh(cyl(.03, .03, .96, 8), mats.wood2, -1.25, 1.0, 0, g); h.rotation.x = Math.PI / 2;
+  mesh(box(.3, .04, .04), mats.wood2, -1.1, 1.0, .45, g); mesh(box(.3, .04, .04), mats.wood2, -1.1, 1.0, -.45, g);
+});
+const wheels = [];
+part('wheels', g => {
+  for (const x of [-.65, .65]) for (const z of [-.6, .6]) {
+    const wg = new THREE.Group(); wg.position.set(x, WR, z); g.add(wg);
+    const w = mesh(cyl(WR, WR, .08, 28), mats.iron, 0, 0, 0, wg); w.rotation.x = Math.PI / 2;
+    for (let k = 0; k < 4; k++) { const sp = mesh(box(.04, WR * 1.9, .03), mats.wood2, 0, 0, z > 0 ? .05 : -.05, wg); sp.rotation.z = k * Math.PI / 4; }
+    wheels.push(wg);
+  }
+  for (const x of [-.65, .65]) { const a = mesh(cyl(.035, .035, 1.25, 8), mats.dark, x, WR, 0, g); a.rotation.x = Math.PI / 2; }
+});
+part('flanges', g => {
+  for (const wg of wheels) { const f = mesh(cyl(WR + .07, WR + .07, .025, 28), M(0x8b5a2b, { metalness: .5 }), wg.position.x, WR, wg.position.z - Math.sign(wg.position.z) * .05, g); f.rotation.x = Math.PI / 2; }
+});
+// samovar (separate object so it can sit on the stump first)
+const samovar = new THREE.Group(); scene.add(samovar);
+{
+  const pts = [[0, 0], [.17, 0], [.2, .04], [.12, .12], [.12, .2], [.22, .26], [.3, .4], [.31, .62], [.26, .8], [.14, .86], [.1, .9], [0, .9]].map(p => new THREE.Vector2(p[0], p[1]));
+  mesh(new THREE.LatheGeometry(pts, 40), mats.brass, 0, 0, 0, samovar);
+  mesh(cyl(.055, .06, .38), mats.brass, 0, 1.08, 0, samovar);               // chimney
+  for (const s of [-1, 1]) { const hnd = mesh(new THREE.TorusGeometry(.08, .018, 8, 16, Math.PI), mats.dark, s * .33, .66, 0, samovar); hnd.rotation.z = -s * Math.PI / 2; }
+  const tap = mesh(cyl(.025, .025, .16, 10), mats.brass, 0, .28, .33, samovar); tap.rotation.x = Math.PI / 2;
+  mesh(box(.04, .08, .04), mats.dark, 0, .33, .4, samovar);
+  for (let i = 0; i < 6; i++) { const m = mesh(sph(.025, 8), mats.brass, Math.cos(i) * .28, .5, Math.sin(i) * .28, samovar); }
+}
+const lid = mesh(cyl(.09, .09, .05, 20), mats.dark, 0, 0, 0, scene); mesh(sph(.03, 10), mats.brass, 0, .04, 0, lid); lid.visible = false;
+// steam cylinder + piston + rod (front-right side, z = +0.72)
+const ZS = .74;
+part('cylinder', g => {
+  const c = mesh(cyl(.11, .11, .5, 24), mats.iron, -.65, WR, ZS, g); c.rotation.z = Math.PI / 2;
+  for (const x of [-.9, -.4]) { const r = mesh(cyl(.13, .13, .04, 24), mats.dark, x, WR, ZS, g); r.rotation.z = Math.PI / 2; }
+  mesh(box(.08, .22, .08), mats.iron, -.65, WR + .2, ZS - .05, g); // bracket to platform
+  // steam pipe from samovar to cylinder
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(.15, 1.2, .2), new THREE.Vector3(.2, 1.1, .55), new THREE.Vector3(-.2, .8, .75), new THREE.Vector3(-.65, .45, ZS)]);
+  mesh(new THREE.TubeGeometry(curve, 40, .03, 8), mats.iron, 0, 0, 0, g);
+});
+const pistonRod = mesh(cyl(.025, .025, 1, 8), M(0xc0c4ca, { metalness: .9, roughness: .2 }), 0, 0, 0, null);
+const conRod = mesh(box(1, .05, .04), M(0x9aa0a8, { metalness: .8, roughness: .3 }), 0, 0, 0, null);
+const crossHead = mesh(box(.08, .1, .08), mats.dark, 0, 0, 0, null);
+parts.cylinder.add(pistonRod, conRod, crossHead);
+// safety valve (on samovar top, attached later in samovar space)
+const valve = new THREE.Group(); samovar.add(valve); valve.position.set(.16, .86, 0); valve.visible = false;
+mesh(cyl(.025, .025, .16, 10), mats.brass, 0, .08, 0, valve);
+for (let i = 0; i < 4; i++) { const t = mesh(new THREE.TorusGeometry(.035, .008, 6, 14), M(0x9aa0a8, { metalness: .8 }), 0, .1 + i * .025, 0, valve); t.rotation.x = Math.PI / 2; }
+mesh(cyl(.045, .045, .02, 14), mats.dark, 0, .22, 0, valve);
+// whistle
+const whistle = new THREE.Group(); samovar.add(whistle); whistle.position.set(-.16, .86, 0); whistle.visible = false;
+mesh(cyl(.03, .03, .22, 12), mats.brass, 0, .11, 0, whistle);
+mesh(new THREE.ConeGeometry(.05, .08, 14), mats.brass, 0, .26, 0, whistle);
+// rails
+const rails = new THREE.Group(); scene.add(rails); rails.visible = false;
+const railBars = []; for (const z of [-.6, .6]) railBars.push(mesh(box(120, .07, .07), M(0x7b4f2c), 50, .035, z, rails));
+const sleepers = [];
+for (let x = -8; x < 110; x += .7) sleepers.push(mesh(box(.22, .04, 1.6), M(0x7d6a55), x, .02, 0, rails));
+// chickens
+const chickens = [];
+for (let i = 0; i < 4; i++) {
+  const c = new THREE.Group(); scene.add(c);
+  mesh(sph(.16, 14), M(0xf6f1e6), 0, .22, 0, c).scale.set(1.2, 1, .9);
+  mesh(sph(.09, 12), M(0xf6f1e6), .14, .38, 0, c);
+  mesh(box(.04, .06, .02), mats.red, .15, .48, 0, c);
+  mesh(new THREE.ConeGeometry(.03, .07, 6), M(0xf2b233), .23, .37, 0, c).rotation.z = -Math.PI / 2;
+  for (const s of [-1, 1]) mesh(cyl(.012, .012, .12, 6), M(0xf2b233), 0, .06, s * .05, c);
+  for (const s of [-1, 1]) { const w = mesh(sph(.1, 12), M(0xe7dcc6), -.03, .25, s * .12, c); w.scale.set(1.3, .6, .35); w.rotation.z = .3; }
+  const tail = mesh(new THREE.ConeGeometry(.08, .2, 8), M(0xd9ccb3), -.2, .32, 0, c); tail.rotation.z = .9;
+  mesh(box(.03, .03, .02), mats.dark, .2, .41, .06, c); mesh(box(.03, .03, .02), mats.dark, .2, .41, -.06, c);
+  c.position.set(31 + i * .7, 0, -.3 + (i % 2) * .6); chickens.push(c);
+}
+// characters
+const mikh = person({ jacket: 0x2c4a78, cap: 0x2f5a36, capType: 'flat', mustache: true, glasses: true, scarf: true, patches: true });
+scene.add(mikh);
+const tolik = person({ jacket: 0x5d7a3a, cap: 0x6b4a2e, capType: 'ushanka', brow: 0x4a3426 });
+scene.add(tolik); tolik.position.set(45.05, 0, 1.2); tolik.rotation.y = -.7;
+// cups for finale
+const cupM = M(0xffffff); const cup1 = mesh(cyl(.06, .05, .1, 14), cupM, 0, 0, 0, null); const cup2 = cup1.clone();
+mikh.userData.arms[1].add(cup1); cup1.position.set(0, -.55, .05); tolik.userData.arms[1].add(cup2); cup2.position.set(0, -.55, .05);
+cup1.visible = cup2.visible = false;
+const drip = mesh(sph(.03, 10), M(0x9fd4ff, { roughness: .1 }), 0, 0, 0, scene); drip.visible = false;
+
+// ---------- steam particles ----------
+const puffGeo = sph(1, 10);
+const pool = []; for (let i = 0; i < 260; i++) { const m = new THREE.Mesh(puffGeo, mats.steam.clone()); m.visible = false; scene.add(m); pool.push(m); }
+let poolIdx = 0;
+function emit(origin, dir, t, n, life, size, spread, seed, opacity = .6, dark = false) {
+  for (let i = 0; i < n; i++) {
+    if (poolIdx >= pool.length) return;
+    const m = pool[poolIdx++]; const ph = (t / life + i / n) % 1;
+    const s = seed + i * 13 + Math.floor(t / life + i / n) * 7;
+    m.visible = true;
+    m.position.set(origin.x + dir.x * ph + (rnd(s) - .5) * spread * ph, origin.y + dir.y * ph + (rnd(s + 1) - .5) * spread * ph * .5, origin.z + dir.z * ph + (rnd(s + 2) - .5) * spread * ph);
+    m.scale.setScalar(size * (.4 + ph * 1.6));
+    m.material.opacity = opacity * (1 - ph) * Math.min(1, ph * 6);
+    m.material.color.setHex(dark ? 0x7a7d84 : 0xffffff);
+  }
+}
+// snowfall
+const snowGeo = new THREE.BufferGeometry(); const SN = 1500; const snowPos = new Float32Array(SN * 3);
+snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+const snowPts = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: .06, transparent: true, opacity: .9 })); scene.add(snowPts);
+
+// ---------- post processing ----------
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bokeh = new BokehPass(scene, camera, { focus: 4, aperture: .004, maxblur: .006 }); composer.addPass(bokeh);
+const outline = new OutlinePass(new THREE.Vector2(W, H), scene, camera);
+outline.visibleEdgeColor.set(0x5dff3a); outline.hiddenEdgeColor.set(0x000000); outline.edgeThickness = 3; outline.edgeGlow = 1.2;
+composer.addPass(outline);
+const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uT: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uT; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uT) * 43758.5453); }
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(.299,.587,.114));
+      c.rgb = mix(c.rgb, vec3(l), .12); c.rgb *= vec3(.98, 1., 1.03);
+      vec2 d = vUv - .5; c.rgb *= 1. - dot(d, d) * .55; c.rgb += (h(vUv * 900.) - .5) * .025; gl_FragColor = c; }` });
+composer.addPass(new OutputPass()); composer.addPass(grade);
+
+// ---------- timeline / state ----------
+let TL = null;
+function sceneAt(t) {
+  const L = TL.lines; let s = 1;
+  for (let i = 0; i < L.length; i++) if (t >= L[i].start - .15) s = i + 1;
+  const st = L[s - 1].start - .15, en = s < L.length ? L[s].start - .15 : TL.duration;
+  return { s, p: clamp((t - st) / (en - st)), lt: t - st, dur: en - st, st, en };
+}
+// cart x along time (world), heading, etc.
+function cartState(t) {
+  const S = sceneAt(t), s = S.s;
+  const L = TL.lines; const st = i => L[i - 1].start - .15; const en = i => (i < L.length ? L[i].start - .15 : TL.duration);
+  // distance travelled function (piecewise)
+  let x = 0, z = 0, yaw = 0, speed = 0, crash = 0;
+  if (s === 5) { x = .45 * ease(clamp((S.p - .55) * 2.2)); }
+  else if (s === 6) { const p = ease(S.p); x = .45 + p * 1.15; speed = 1; }
+  else if (s === 7) { const p = clamp(S.p * 1.8); x = 1.6 + p * p * 2.5; speed = p < 1 ? 2 : 0; crash = S.p > .55 ? 1 : 0; }
+  else if (s === 8) { x = 0; }
+  else if (s >= 9 && s <= 12) {
+    // continuous run on rails from x=0 at st(9) to x=42 at en(12)
+    const T0 = st(9), T1 = en(12), u = clamp((t - T0) / (T1 - T0));
+    x = 42 * (u < .15 ? (u / .15) * (u / .15) * .15 / 2 / .575 * 1.15 : 0) ; // replaced below
+    // smooth accel then constant
+    const a = .12; const f = u < a ? (u * u) / (2 * a) : (u - a / 2); x = 42 * f / (1 - a / 2); speed = 3;
+  }
+  else if (s === 13) { x = 42 + ease(clamp(S.p * 2.5)) * 1.5; }
+  return { x, z, yaw, speed, crash, S };
+}
+
+let rideX = 0;
+function update(t) {
+  poolIdx = 0; pool.forEach(m => m.visible = false);
+  const C = cartState(t), S = C.S, s = S.s;
+  // visibility per step
+  parts.platform.visible = parts.wheels.visible = s >= 2;
+  parts.cylinder.visible = s >= 5;
+  parts.flanges.visible = s >= 8;
+  rails.visible = s >= 8;
+  { const rv = s === 8 ? 1.5 + ease(clamp(S.p * 1.7)) * 14 : 200; const len = Math.min(120, rv + 2);
+    railBars.forEach(b => { b.scale.x = len / 120; b.position.x = -10 + len / 2; });
+    sleepers.forEach(m => { const d = rv - (m.position.x + 8); m.visible = d > 0; m.scale.y = clamp(d * 2, .01, 1); }); }
+  valve.visible = s >= 10; whistle.visible = s >= 11;
+  crashFence.visible = s <= 7; crashFence.rotation.z = s === 7 ? -.45 * ease(clamp((S.p - .55) * 4)) : 0;
+  stump.visible = s === 1;
+  // cart transform
+  cart.position.set(C.x, 0, C.z); cart.rotation.y = C.yaw;
+  if (s === 7 && S.p > .55) { cart.rotation.z = Math.sin((S.p - .55) * 60) * .05 * (1 - S.p); }
+  else cart.rotation.z = 0;
+  const theta = -C.x / WR;
+  wheels.forEach(w => w.rotation.z = theta);
+  // piston kinematics (front-right wheel at x=.65, z=.6)
+  const wx = .65, rc = .14, Lr = .55, ang = -theta;
+  const P = new THREE.Vector3(wx + rc * Math.cos(ang), WR + rc * Math.sin(ang), ZS);
+  const Cx = P.x - Math.sqrt(Lr * Lr - (P.y - WR) ** 2);
+  crossHead.position.set(Cx, WR, ZS);
+  const cylEnd = -.4; pistonRod.position.set((cylEnd + Cx) / 2, WR, ZS); pistonRod.scale.set(1, Math.max(.01, Cx - cylEnd), 1); pistonRod.rotation.z = Math.PI / 2;
+  conRod.position.set((Cx + P.x) / 2, (WR + P.y) / 2, ZS + .02); conRod.scale.set(Math.hypot(P.x - Cx, P.y - WR), 1, 1); conRod.rotation.z = Math.atan2(P.y - WR, P.x - Cx);
+  // samovar placement
+  if (s === 1) { samovar.position.set(-1.2, .6, 1.4); samovar.rotation.y = 0; }
+  else { samovar.position.set(C.x + .25, .55, C.z); samovar.rotation.y = 0; }
+  const top = new THREE.Vector3(samovar.position.x, samovar.position.y + 1.27, samovar.position.z);
+  // lid
+  if (s >= 4) {
+    lid.visible = true;
+    if (s === 9 && S.p > .62) { const k = (S.p - .62) * S.dur; lid.position.set(top.x - k * 1.5, top.y + .03 + k * 4 - k * k * 4.9, top.z + k * .5); lid.rotation.set(k * 9, 0, k * 7); }
+    else if (s >= 9 && !(s === 9 && S.p <= .62)) { lid.visible = s < 10; }
+    else { lid.position.set(top.x, top.y + .03, top.z); lid.rotation.set(0, 0, 0); }
+    if (s >= 10) lid.visible = false;
+  } else lid.visible = false;
+  // mikhailovich placement / pose
+  const arms = mikh.userData.arms, head = mikh.userData.head;
+  arms[0].rotation.set(0, 0, -.18); arms[1].rotation.set(0, 0, .18); head.rotation.set(0, 0, 0);
+  cup1.visible = cup2.visible = false;
+  if (s === 1) { mikh.position.set(-.2, 0, 1.6); mikh.rotation.y = .35; head.rotation.y = .4 + Math.sin(t) * .05; arms[1].rotation.z = .18; arms[0].rotation.x = -.3; }
+  else if (s <= 5) { mikh.position.set(C.x - .35, 0, -1.05); mikh.rotation.y = .15; arms[1].rotation.x = -1.2 + Math.sin(t * 3) * .15; if (s === 4) arms[0].rotation.x = -2.6; }
+  else if (s === 13) { mikh.position.set(C.x - .4, .55, C.z - .1); mikh.rotation.y = .5; if (S.p > .2) { cup1.visible = true; arms[1].rotation.x = -1.3; } head.rotation.z = S.p > .6 ? .15 : 0; }
+  else { mikh.position.set(C.x - .75, .55, C.z); mikh.rotation.y = Math.PI / 2 - .25; arms[0].rotation.x = -1.1; arms[1].rotation.x = -1.1;
+    if (s === 7 && S.p > .55) { arms[0].rotation.x = -2.8; arms[1].rotation.x = -2.8; }
+    if (s === 11) { arms[1].rotation.x = -2.6; } }
+  if (s === 13) { cup2.visible = S.p > .2; tolik.userData.arms[1].rotation.x = S.p > .2 ? -1.3 : 0;
+    const sad = ease(clamp((S.p - .5) * 3)); head.rotation.x = .3 * sad; tolik.userData.head.rotation.x = .3 * sad; tolik.userData.head.rotation.z = -.15 * sad;
+    drip.visible = S.p > .55 && S.p < .8; drip.position.set(samovar.position.x, samovar.position.y + .3 - Math.max(0, (S.p - .65)) * 6, samovar.position.z + .4); }
+  else drip.visible = false;
+  if (s !== 13) { tolik.userData.head.rotation.set(0, 0, 0); }
+  // chickens: scatter in step 11
+  chickens.forEach((c, i) => {
+    if (s < 11) { c.position.set(31 + i * .7, 0, -.3 + (i % 2) * .6); c.rotation.y = rnd(i) * 6; }
+    else { const k = s === 11 ? ease(clamp((S.p - .35) * 2.5)) : 1; const side = i % 2 ? 1 : -1; c.position.set(31 + i * .7 + k * 1.5, Math.abs(Math.sin(k * 12 + i)) * .3 * (k < 1 ? 1 : 0), -.3 + (i % 2) * .6 + side * k * 3.5); c.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; }
+  });
+  // ---- steam ----
+  if (s >= 3) {
+    if (s === 3) emit(top, new THREE.Vector3(.1, 1.8, 0), t, 12, 1.6, .16, .6, 1, .7);
+    if (s === 4) { const pr = clamp(S.p * 1.5); if (S.p < .25) emit(top, new THREE.Vector3(0, 1.2, 0), t, 8, 1.4, .12, .4, 2, .5 * (1 - S.p * 4)); }
+    if (s >= 5 && s <= 12) { const ex = new THREE.Vector3(C.x - .95, WR, ZS); const pulse = (Math.sin(-theta * 2) + 1) / 2; emit(ex, new THREE.Vector3(-.9, .7, .2), t * (C.speed ? 1.8 : 1), 10, 1.0, .1 + .05 * pulse, .5, 3, .55); }
+    if (s === 9 && S.p > .62) { const k = S.p; emit(top, new THREE.Vector3(0, 3, 0), t * 2, 18, 1.2, .3, 1.5, 4, .8); }
+    if (s >= 10 && s <= 12) { const vp = new THREE.Vector3(samovar.position.x + .16, samovar.position.y + 1.1, samovar.position.z); if (Math.sin(t * 2.4) > .2 || s === 10) emit(vp, new THREE.Vector3(-.6, 1.4, 0), t, 8, 1.0, .1, .5, 5, .7); }
+    if (s >= 11 && s <= 12) { const wp = new THREE.Vector3(samovar.position.x - .16, samovar.position.y + 1.15, samovar.position.z); const on = s === 11 ? (S.p > .3 && S.p < .8) : (Math.sin(t * 1.5) > .6); if (on) emit(wp, new THREE.Vector3(-.4, 1.6, 0), t * 2, 12, .8, .12, .4, 6, .85); }
+    if (s >= 9 && s <= 12) emit(new THREE.Vector3(samovar.position.x, samovar.position.y + 1.3, samovar.position.z), new THREE.Vector3(-2.2, 1.2, 0), t, 10, 1.4, .14, .7, 7, s === 9 && S.p > .62 ? 0 : .35);
+  }
+  if (s === 13) { if (S.p < .5) emit(top, new THREE.Vector3(0, 1, 0), t, 5, 1.5, .08, .3, 8, .3 * (1 - S.p * 2)); }
+  // snowfall
+  for (let i = 0; i < SN; i++) {
+    const cx = camera.position.x, cz = camera.position.z;
+    snowPos[i * 3] = cx - 12 + ((rnd(i) * 24 + Math.sin(t * .7 + i) * .3) % 24);
+    snowPos[i * 3 + 1] = 12 - ((rnd(i + 5000) * 12 + t * (.6 + rnd(i + 900) * .5)) % 12);
+    snowPos[i * 3 + 2] = cz - 16 + rnd(i + 3000) * 20;
+  }
+  snowGeo.attributes.position.needsUpdate = true;
+  // ---- outline highlight on newly added part ----
+  const newPart = { 2: [parts.platform, parts.wheels], 4: [lid], 5: [parts.cylinder], 8: [rails, parts.flanges], 10: [valve], 11: [whistle] }[s];
+  outline.selectedObjects = newPart && S.lt < Math.min(S.dur, 4.5) ? newPart : [];
+  outline.edgeStrength = 8 + 4 * Math.sin(t * 7);
+  // ---- camera ----
+  const cam = camFor(S, C, t);
+  let pos = cam.pos, tgt = cam.tgt;
+  if (s > 1) {
+    const Pv = sceneAt(S.st - .01); const pc = camFor({ ...Pv, p: 1, lt: Pv.dur }, cartState(S.st - .01), S.st - .01);
+    const k = ease(clamp(S.lt / .8)); const cut = (s === 8 || s === 13);
+    if (!cut) { pos = pos.clone().lerp(pc.pos, 1 - k); tgt = tgt.clone().lerp(pc.tgt, 1 - k); }
+  }
+  pos = pos.clone().add(V(Math.sin(t * .63) * .035, Math.sin(t * .91 + 1) * .025, Math.sin(t * .47 + 2) * .03));
+  camera.position.copy(pos); camera.lookAt(tgt);
+  bokeh.uniforms.focus.value = pos.distanceTo(tgt); grade.uniforms.uT.value = (t * 30) % 97;
+  sun.position.set(camera.position.x - 8, 14, 10); sun.target.position.set(camera.position.x, 0, 0);
+}
+function V(x, y, z) { return new THREE.Vector3(x, y, z); }
+function camFor(S, C, t) {
+  const s = S.s, p = S.p, x = C.x;
+  switch (s) {
+    case 1: return { pos: V(1.0 - p * 1.2, 1.75, 6.6 - p * 1.0), tgt: V(-.7, 1.0, 1.3) };          // Mikh at samovar, looking at the far road
+    case 2: return { pos: V(x + 1.4 - p * .4, 2.0, 5.4), tgt: V(x - .1, .95, -.2) };
+    case 3: return { pos: V(x + .9, 2.2, 4.2), tgt: V(x + .1, 1.5, -.3) };
+    case 4: return { pos: V(x + .7 - p * .3, 2.3, 3.6), tgt: V(x + .1, 1.6, -.3) };
+    case 5: return { pos: V(x + .2 + p * .4, 1.4, 3.6), tgt: V(x - .3, .8, .2) };
+    case 6: return { pos: V(x + .8, 1.4, 3.8), tgt: V(x + .2, .7, .4) };
+    case 7: return { pos: V(7.5, 1.8, 4.5), tgt: V(4.2, .8, 0) };
+    case 8: return { pos: V(x + 3.2 - p * .6, 2.2, 4.6), tgt: V(x + .6, .6, 0) };
+    case 9: return { pos: V(x + 3.2, 2.2, 3.6), tgt: V(x, 1.2, 0) };
+    case 10: return { pos: V(x + 1.8, 2.6, 2.8), tgt: V(x + .2, 1.6, 0) };
+    case 11: return { pos: V(x + 8.5, 1.5, 1.4), tgt: V(x + .3, 1.0, 0) };
+    case 12: return { pos: V(x + 2.5 + Math.sin(p * 2) * 1.5, 1.4 + p * 1.2, 4.5 - p * 1.0), tgt: V(x, 1.0, 0) };
+    default: return { pos: V(44.2, 2.0, 6.8), tgt: V(44.2, 1.1, 0) };
+  }
+}
+window.init = tl => { TL = tl; };
+window.frame = t => { update(t); composer.render(); return renderer.domElement.toDataURL('image/jpeg', .9); };
+window.ready = true;
+</script></body></html>

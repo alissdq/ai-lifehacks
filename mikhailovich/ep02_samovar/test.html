@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+import { manager, rgbeLoader, loadModel, V, preloadTex } from './js/util.js';
+import { buildWorld } from './js/world.js';
+import { makeMikh, pose } from './js/people.js';
+const W = 720, H = 1280;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(38, W / H, .1, 400);
+preloadTex(['snow_02','blue_painted_planks','green_rough_planks','weathered_plank_siding','brown_planks_05','grey_roof_01','red_brick_03','weathered_planks','bark_brown_02','wood_planks','rusty_metal_02']);
+['covered_car','painted_wooden_bench','wooden_barrels_01','wooden_crate_01','old_tyre','wooden_bucket_01','tree_stump_01','street_lamp_01','metal_jerrycan'].forEach(loadModel);
+let hdr; rgbeLoader.load('assets/hdri/snow_field.hdr', t => { t.mapping = THREE.EquirectangularReflectionMapping; hdr = t; });
+manager.onLoad = () => {
+  scene.environment = hdr; scene.background = hdr; scene.backgroundBlurriness = .05; scene.environmentIntensity = 1.0;
+  scene.fog = new THREE.Fog(0xd8dde3, 25, 120);
+  const sun = new THREE.DirectionalLight(0xfff2e0, 1.2); sun.position.set(-10, 18, 14); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, far: 60 }); sun.shadow.bias = -.0005; scene.add(sun, sun.target);
+  window.WORLD = buildWorld(scene);
+  const m = makeMikh(); scene.add(m.root); window.MK = m; m.root.position.set(0, 0, 9.5);
+  pose(m, { arms: [[-.4, .2, -.6], [-1.2, .1, -.4]], head: [.3, 0, 0] });
+  window.shot = (p, t) => { camera.position.set(...p); camera.lookAt(...t); sun.position.set(camera.position.x - 10, 18, 14); sun.target.position.set(camera.position.x, 0, 0); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', .9); };
+  window.ready = true;
+};
+</script></body></html>
