@@ -75,10 +75,10 @@ export function makeMikh(o = {}) {
   for (const s of [-1, 1]) { mesh(new THREE.TorusGeometry(.078, .011, 8, 28), rim, s * .115, .06, .33, head); mesh(cyl(.075, .075, .005, 24), M(0xdde8f0, { transparent: true, opacity: .18, metalness: .9, roughness: .05 }), s * .115, .06, .33, head, false).rotation.x = Math.PI / 2; const arm = mesh(box(.012, .012, .28), rim, s * .2, .07, .2, head); arm.rotation.y = s * .25; }
   mesh(box(.07, .012, .012), rim, 0, .07, .335, head);
   }
-  if (o.ushanka) { const fur = M(0x5a3d28, { roughness: 1 }), cl = M(0x3b3f45, { roughness: .9 }); const u = new THREE.Group(); u.position.y = .18; head.add(u);
+  if (o.ushanka) { const fur = M(0x8a6a4a, { roughness: 1 }), cl = M(0x3b3f45, { roughness: .9 }); const u = new THREE.Group(); u.position.y = .18; head.add(u);
     const top = mesh(sph(.37, 24), cl, 0, .04, -.02, u); top.scale.set(1, .5, 1.02); mesh(cyl(.38, .38, .14, 28), fur, 0, -.02, 0, u);
-    for (const s of [-1, 1]) { const f = mesh(box(.12, .32, .26), fur, s * .36, -.2, -.02, u); f.rotation.z = s * .12; }
-    const fr = mesh(box(.5, .14, .1), fur, 0, .06, .33, u); fr.rotation.x = -.3; }
+    for (const s of [-1, 1]) { const f = mesh(box(.07, .2, .2), fur, s * .37, -.11, -.04, u); f.rotation.z = s * .1; }
+    const fr = mesh(box(.46, .1, .06), fur, 0, .1, .35, u); fr.rotation.x = -.5; }
   // flat cap
   const cap = new THREE.Group(); cap.visible = !o.ushanka; cap.position.set(0, .2, -.02); cap.rotation.x = -.12; head.add(cap);
   const crown = mesh(sph(.37, 24), capM, 0, .02, 0, cap); crown.scale.set(1.0, .38, 1.04);
