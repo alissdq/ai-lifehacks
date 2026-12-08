@@ -371,7 +371,7 @@ window.frame = (t) => {
   arrowOpacity(arrows.brake, between(t, 59.7, 61.6) ? smooth(59.7, 59.9, t) : 0);
 
   // ---- camera ----
-  const sh = SHOTS[si][1](t); camera.fov = sh.fov || 38; camera.updateProjectionMatrix();
+  const sh = window.CAM ? window.CAM(t) : SHOTS[si][1](t); camera.fov = sh.fov || 38; camera.updateProjectionMatrix();
   const shk = shake(t, T_CRASH, .06, .6).add(shake(t, T_BLOW, .03, .5));
   camera.position.copy(sh.p).add(shk); camera.lookAt(sh.l);
   scene.fog.near = sh.fog ? sh.fog[0] : 25; scene.fog.far = sh.fog ? sh.fog[1] : 130;
@@ -406,5 +406,5 @@ window.frame = (t) => {
   if (t > END - .4) { ctx.fillStyle = `rgba(0,0,0,${clamp((t - (END - .4)) / .4)})`; ctx.fillRect(0, 0, W, H); }
   return out.toDataURL('image/jpeg', .92);
 };
-window.END = END; window.DBG = () => ({ scene, m, MK, renderer });
+window.END = END; window.DBG = () => ({ scene, m, MK, renderer, camera, Lw, V });
 </script></body></html>
