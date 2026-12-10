@@ -167,7 +167,7 @@ export function makeSnowmobile(o = {}) {
     tube(sk, V(s * .16, fy + .02, 1.02), V(s * .36, .06, 1.12), .02); weld(sk, V(s * .36, .07, 1.12), .03); }
   tube(sk, V(-.36, .06, 1.12), V(.36, .06, 1.12), .016);   // tie rod
   g.userData.skis = skis;
-  const st = part('steer'); const top = V(0, .98, .7);
+  const st = part('steer'); const top = V(0, 1.06, .14);   // bars pulled back within his reach
   tube(st, V(0, fy + .02, 1.02), top, .02); weld(st, V(0, fy + .03, 1.02));
   const bar = mesh(cyl(.016, .016, .62, 10), chrome, top.x, top.y + .02, top.z, st); bar.rotation.z = Math.PI / 2;
   for (const s of [-1, 1]) { const gr = mesh(cyl(.024, .024, .12, 10), rubber, s * .27, top.y + .02, top.z, st); gr.rotation.z = Math.PI / 2; }
@@ -175,7 +175,7 @@ export function makeSnowmobile(o = {}) {
   // ---- throttle cable from the right grip to the carburettor
   const th = part('throttle');
   mesh(box(.04, .03, .05), dark, .2, top.y + .02, top.z + .02, th);
-  const cc = new THREE.CatmullRomCurve3([V(.2, top.y + .01, top.z + .03), V(.25, .9, .85), V(.22, .72, .62), V(.14, fy + .25, .25)]);
+  const cc = new THREE.CatmullRomCurve3([V(.2, top.y + .01, top.z + .03), V(.3, .95, .3), V(.24, .8, .4), V(.14, fy + .25, .25)]);
   const cab = mesh(new THREE.TubeGeometry(cc, 40, .006, 6), M(0x111111, { roughness: .5 }), 0, 0, 0, th); cab.userData.noOutline = true;
   // ---- seat (Zhiguli) + fuel tank (jerrycan) on the rear rack + fuel line
   const se = part('seat'); const Z = makeZhiguliSeat(); Z.position.set(0, fy + .03, -.35); se.add(Z);
