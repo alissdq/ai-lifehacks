@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body><script type="module">
+// Ep06 step 2 preview: the dacha at night + the cellar in a ground cutaway, with the planned continuous camera moves.
+import * as THREE from 'three';
+import { V, preloadTex, clamp, lerp, smooth, manager } from './js/util.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { makeMikh, pose, handTo, footTo, lookAt, gripQuat, blinkAt } from './js/mikh3.js';
+import { buildWorld, preloadWorld, makeLantern, CELL, HATCH, CUT, SHADOW_LAYER } from './js/world.js';
+
+const W = 720, H = 1280;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(40, W / H, .03, 300);
+const composer = new EffectComposer(renderer); composer.setSize(W, H);
+const bokeh = new BokehPass(scene, camera, { focus: 4, aperture: .002, maxblur: .005 });
+composer.addPass(new RenderPass(scene, camera)); composer.addPass(bokeh); composer.addPass(new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), .3, .35, .9)); composer.addPass(new OutputPass());
+
+preloadTex(['snow_02', 'weathered_planks', 'red_brick_03', 'brown_planks_05', 'blue_painted_planks', 'roof_07', 'weathered_plank_siding', 'green_rough_planks', 'bark_brown_02', 'rusty_metal_02']);
+preloadWorld();
+{ const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#0b1533'); gr.addColorStop(.5, '#22325f'); gr.addColorStop(.8, '#4d5284'); gr.addColorStop(1, '#6d6c98'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
+scene.fog = new THREE.Fog(0x36436e, 12, 45);
+const hemi = new THREE.HemisphereLight(0x8fa6e0, 0x3a3f58, 1.0); scene.add(hemi);
+const moon = new THREE.DirectionalLight(0xa9bcff, .9); moon.position.set(-6, 12, 5); moon.castShadow = true; moon.shadow.mapSize.set(4096, 4096);
+Object.assign(moon.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 }); moon.shadow.bias = -.0004; moon.shadow.camera.layers.enable(SHADOW_LAYER); scene.add(moon);
+// cellar light: the hanging lantern (shadows) + a soft warm fill
+const lampL = new THREE.PointLight(0xffa04a, 3.6, 7, 1.6); lampL.castShadow = true; lampL.shadow.mapSize.set(1024, 1024); lampL.shadow.bias = -.002; scene.add(lampL);
+const fillL = new THREE.PointLight(0xffb878, 1.4, 5, 1.5); fillL.position.set(.3, CELL.y0 + 1.2, .7); scene.add(fillL);
+// his hand lantern
+const handL = new THREE.PointLight(0xffa04a, 2.6, 5, 1.8); scene.add(handL);
+
+let MK, holder, WD, lantern, ready = false;
+manager.onLoad = () => {
+  WD = buildWorld(scene);
+  const fl = WD.cellarLantern.localToWorld(WD.cellarLantern.userData.flame.clone()); lampL.position.copy(fl);
+  MK = makeMikh(); holder = new THREE.Group(); holder.add(MK.root); scene.add(holder);
+  lantern = makeLantern(); scene.add(lantern);
+  ready = true; window.ready = true;
+};
+
+// --- Mikhalych staging: outside by the hatch with a lantern, or inside by the shelves
+function stage(t, where) {
+  const br = Math.sin(t * 2.1) * .012, bl = blinkAt(t);
+  if (where === 'out') {
+    holder.position.set(HATCH.x - .72, 0, HATCH.z + .1); holder.rotation.y = 1.25;
+    pose(MK, { lean: .2 + br, arms: [[-.35, .1, -.35, 0], [.05, .14, -.3, 0]], head: [0, .35, 0], blink: bl, brow: .7, grip: [.9, .3] });
+    holder.updateMatrixWorld(true);
+    const w = MK.arms[0].wr.localToWorld(V(0, -.09, .03)); lantern.position.copy(w).add(V(0, -.31, 0)); lantern.rotation.y = .3; lantern.visible = true;
+    lookAt(MK, V(HATCH.x, -1, HATCH.z), .9);
+    footTo(MK, 0, holder.localToWorld(V(-.13, .09, .02)), V(0, 0, 1).applyQuaternion(holder.quaternion)); footTo(MK, 1, holder.localToWorld(V(.13, .09, .02)), V(0, 0, 1).applyQuaternion(holder.quaternion));
+    handL.position.copy(lantern.localToWorld(lantern.userData.flame.clone())); handL.intensity = 2.6;
+  } else {
+    holder.position.set(.42, CELL.y0, -.85); holder.rotation.y = -Math.PI / 2 - .35;
+    pose(MK, { lean: .06 + br, arms: [[.05, .14, -.25, 0], [.75, .12, -1.25, 0]], head: [Math.sin(t * .5) * .2, .1, 0], blink: bl, brow: .6, grip: [.3, .6] });
+    holder.updateMatrixWorld(true);
+    footTo(MK, 0, holder.localToWorld(V(-.13, .09, .02)), V(0, 0, 1).applyQuaternion(holder.quaternion)); footTo(MK, 1, holder.localToWorld(V(.13, .09, .02)), V(0, 0, 1).applyQuaternion(holder.quaternion));
+    lantern.visible = false; handL.intensity = 0;
+  }
+}
+
+// --- camera script: [t0, t1, label, where, from, to] with p/l/fov; eased inside each shot
+const SH = [
+  [0, 5, 'ДАЧА НОЧЬЮ', 'out', { p: [6.2, 4.6, 8.6], l: [-.6, .8, -3.2], f: 40 }, { p: [4.6, 3.6, 7.0], l: [-.2, .5, -2.6], f: 40 }],
+  [5, 11.5, 'ПОД ЗЕМЛЮ (СРЕЗ)', 'out', { p: [2.4, 3.9, 6.6], l: [.6, -.2, -.6], f: 40 }, { p: [.2, -1.4, 5.9], l: [0, -1.6, -.6], f: 40 }],
+  [11.5, 16, 'ПОГРЕБ: ПОЛКИ', 'in', { p: [.0, -1.6, 1.0], l: [-.7, -1.8, -1.5], f: 40 }, { p: [-.35, -1.55, 1.0], l: [-.85, -1.85, -1.5], f: 40 }],
+  [16, 19, 'КАСТРЮЛЯ', 'in', { p: [-.55, -1.7, 1.1], l: [-1.32, -1.96, .4], f: 34, ap: .005 }, { p: [-.75, -1.78, 1.0], l: [-1.32, -1.96, .4], f: 31, ap: .005 }],
+  [19, 21.5, 'ЛАМПА И БАНКИ', 'in', { p: [.95, -1.55, .95], l: [-.6, -1.3, -.05], f: 40, ap: .003 }, { p: [.85, -1.6, 1.0], l: [-.65, -1.3, -.15], f: 40, ap: .003 }],
+  [21.5, 28.5, 'ОТЪЕЗД: УЛИЦА + ПОДЗЕМКА', 'in', { p: [-.3, -1.65, .95], l: [-.5, -1.8, -1.2], f: 40 }, { p: [.5, -.1, 8.8], l: [-.1, -1.05, -2.4], f: 43 }],
+];
+export const END = 28.5; window.END = END;
+
+window.frame = (t) => {
+  let k = 0; while (k < SH.length - 1 && t >= SH[k][1]) k++;
+  const [t0, t1, label, where, a, b] = SH[k], u = k === 5 ? smooth(0, 1, (t - t0) / (t1 - t0 - .6)) : smooth(0, 1, (t - t0) / (t1 - t0));
+  const P = V(...a.p).lerp(V(...b.p), u), L = V(...a.l).lerp(V(...b.l), u);
+  if (k === 1) { const s = clamp((t - t0) / (t1 - t0)); P.y = lerp(a.p[1], b.p[1], smooth(.05, .7, s)); } // crane: hold high a beat, then sink
+  const cc = window.CAMS && window.CAMS[t.toFixed(2)]; if (cc) { P.set(...cc[0]); L.set(...cc[1]); }
+  camera.fov = (cc && cc[2]) || lerp(a.f, b.f, u); camera.position.copy(P); camera.lookAt(L); camera.updateProjectionMatrix();
+  WD.setCut(camera.position.y < 0 || k >= 2 || window.FORCECUT);
+  WD.lid.rotation.x = -1.95; WD.snowAt(t);
+  const fl = 1 + Math.sin(t * 13) * .04 + Math.sin(t * 7.3) * .05; lampL.intensity = 3.6 * fl; handL.intensity *= fl;
+  WD.cellarLantern.userData.flameMesh.scale.set(1, 2.1 * fl, 1);
+  stage(t, where);
+  bokeh.uniforms.focus.value = P.distanceTo(L); bokeh.uniforms.aperture.value = a.ap ?? .0015;
+  composer.render();
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(renderer.domElement, 0, 0);
+  if (!window.NOUI) { x.font = '800 30px sans-serif'; x.fillStyle = '#fff'; x.strokeStyle = '#111'; x.lineWidth = 8; x.strokeText(label, 30, 66); x.fillText(label, 30, 66); }
+  return c.toDataURL('image/jpeg', .9);
+};
+window.DBG = () => ({ MK, WD, camera, scene });
+</script></body></html>
