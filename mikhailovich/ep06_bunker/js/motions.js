@@ -109,7 +109,7 @@ export const MOTIONS = {
   },
   pedal(MK, P, t, api) {
     P.bike.visible = true; P.bike.position.set(0, 0, 0); P.bike.rotation.set(0, 0, 0); P.bike.scale.setScalar(1.0); P.bike.updateMatrixWorld(true);
-    const ang = t * Math.PI * 2 * 1.15; P.bike.userData.crank.rotation.x = -ang; P.bike.updateMatrixWorld(true);
+    const ang = t * Math.PI * 2 * 1.15; P.bike.userData.crank.rotation.x = ang; P.bike.userData.spokes[0].forEach(sp => sp.rotation.x = sp.userData.a0 + ang * 2.6); P.bike.updateMatrixWorld(true); // forward: top of the crank goes forward (+z), rear wheel turns forward
     const bob = Math.sin(ang * 2) * .012;
     api.pose(MK, { drop: .2 + bob, lean: .45, blink: api.blink, brow: .9, mouth: .25 + .1 * Math.sin(t * 3), grip: [.9, .9] });
     MK.root.position.z = -.36; MK.root.updateMatrixWorld(true);

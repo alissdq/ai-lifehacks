@@ -62,8 +62,9 @@ export function makeBike() {
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const bb = V(0, .36, 0), seat = V(0, .92, -.3), head = V(0, .95, .48), rear = V(0, .34, -.62), front = V(0, .34, .72);
   tube(bb, seat); tube(seat, head); tube(bb, head); tube(bb, rear); tube(seat, rear); tube(head, front, .02);
+  const spokes = [[], []];
   for (const c of [rear, front]) { const w = mesh(new THREE.TorusGeometry(.32, .028, 8, 36), M(0x111111, { roughness: .7 }), c.x, c.y, c.z, g); w.rotation.y = Math.PI / 2;
-    for (let k = 0; k < 12; k++) { const sp = mesh(cyl(.003, .003, .62, 4), steel, c.x, c.y, c.z, g); sp.rotation.x = k / 12 * Math.PI; sp.userData.noOutline = true; } }
+    for (let k = 0; k < 12; k++) { const sp = mesh(cyl(.003, .003, .62, 4), steel, c.x, c.y, c.z, g); sp.rotation.x = k / 12 * Math.PI; sp.userData.noOutline = true; sp.userData.a0 = sp.rotation.x; spokes[c === rear ? 0 : 1].push(sp); } }
   mesh(new RoundedBoxGeometry(.16, .05, .26, 2, .02), M(0x1a1410, { roughness: .6 }), 0, .99, -.32, g); tube(seat, V(0, .97, -.31), .018);
   const bar = mesh(cyl(.018, .018, .6, 10), steel, 0, 1.1, .44, g); bar.rotation.z = Math.PI / 2; tube(head, V(0, 1.1, .44), .02);
   for (const s of [-1, 1]) mesh(cyl(.026, .026, .12, 10), M(0x111111), s * .26, 1.1, .44, g).rotation.z = Math.PI / 2;
@@ -74,7 +75,7 @@ export function makeBike() {
     const pd = mesh(box(.1, .025, .06), M(0x222222), s * .12, -.17, 0, arm); pedals.push(pd); }
   // dynamo on the rear wheel + wire to a bulb
   mesh(cyl(.022, .022, .07, 10), M(0xc9c9c9, { metalness: .7, roughness: .3 }), .05, .62, -.5, g);
-  g.userData = { crank, pedals, bar: V(0, 1.1, .44), seat: V(0, 1.0, -.32) };
+  g.userData = { crank, pedals, spokes, bar: V(0, 1.1, .44), seat: V(0, 1.0, -.32) };
   return finish(g);
 }
 // old fridge door used as the bunker door: white rounded slab with a chrome lever handle; hinge at local x=0, opens about y
