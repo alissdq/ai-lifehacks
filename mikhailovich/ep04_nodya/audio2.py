@@ -188,7 +188,7 @@ narr = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', sys.argv[1], '-f', 
 narr = np.frombuffer(narr, np.float32).astype(np.float64); narr = np.pad(narr, (0, max(0, N - len(narr))))[:N]
 envl = lp(np.abs(narr), 4) ; envl = envl / (envl.max() + 1e-9)
 duck = 1 - .55 * np.clip(envl * 6, 0, 1)
-mix = narr * 1.0 + music * .8 * duck + sfx * .8
+mix = narr * 1.0 + sfx * .9   # no music: voice + real sounds only (like the references)
 import os
 if os.environ.get('STATS'):
     for a in range(0, int(END), 6):
