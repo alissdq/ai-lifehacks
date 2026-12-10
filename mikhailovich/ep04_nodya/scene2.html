@@ -23,7 +23,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(40, W / H, .05, 800);
 const composer = new EffectComposer(renderer); composer.setPixelRatio(1); composer.setSize(W, H);
 const bokeh = new BokehPass(scene, camera, { focus: 2.5, aperture: .0035, maxblur: .007 });
-const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), .35, .5, .93);
+const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), .26, .3, .95);
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(bokeh); composer.addPass(bloom); composer.addPass(new OutputPass());
 const out = document.createElement('canvas'); out.width = W; out.height = H; const ctx = out.getContext('2d');
 
@@ -70,7 +70,12 @@ const boughTex = canvasTex(256, 128, (g, w, h) => {
   for (let i = 0; i < 26; i++) { const x = 12 + i * 9; for (const s of [-1, 1]) { g.strokeStyle = i % 2 ? '#2f5a34' : '#3d6e3e'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, 64); g.quadraticCurveTo(x + 10, 64 + s * 20, x + 22, 64 + s * (44 - i * .9)); g.stroke();
     for (let k = 0; k < 7; k++) { const px = x + 3 + k * 2.6, py = 64 + s * (5 + k * 5.5 - i * .1 * k); g.strokeStyle = (k + i) % 3 ? '#2a5030' : '#467a44'; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(px + 8, py + s * 3 - 4); g.moveTo(px, py); g.lineTo(px + 8, py + s * 3 + 4); g.stroke(); } } }
 });
-const charTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#16110e'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(255,${90 + rnd(i) * 90 | 0},20,${.5 + rnd(i + 1) * .5})`; g.lineWidth = 1 + rnd(i + 2) * 1.5; g.beginPath(); let x = rnd(i + 3) * w, y = rnd(i + 4) * h; g.moveTo(x, y); for (let k = 0; k < 3; k++) { x += (rnd(i * 7 + k) - .5) * 14; y += (rnd(i * 5 + k) - .5) * 14; g.lineTo(x, y); } g.stroke(); } });
+const charTex = (() => { const tx = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#17110d'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${40 + rnd(i + 70) * 40 | 0},${30 + rnd(i + 71) * 20 | 0},24,.5)`; g.beginPath(); g.arc(rnd(i + 72) * w, rnd(i + 73) * h, 2 + rnd(i + 74) * 9, 0, 7); g.fill(); }
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < 46; i++) { g.shadowColor = 'rgba(255,90,10,1)'; g.shadowBlur = pass ? 4 : 18; g.strokeStyle = pass ? `rgba(255,${200 + rnd(i) * 55 | 0},120,${.8})` : `rgba(255,${80 + rnd(i) * 80 | 0},15,${.6 + rnd(i + 1) * .4})`; g.lineWidth = (pass ? 2 : 6) + rnd(i + 2) * (pass ? 2 : 6);
+    g.beginPath(); let x = rnd(i + 3) * w, y = rnd(i + 4) * h; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (rnd(i * 7 + k) - .5) * 110; y += (rnd(i * 5 + k) - .5) * 110; g.lineTo(x, y); } g.stroke(); } });
+  tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.anisotropy = 8; return tx; })();
 const birchBarkTex = canvasTex(64, 32, (g, w, h) => { g.fillStyle = '#f1ece2'; g.fillRect(0, 0, w, h); for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(30,25,20,.8)'; g.fillRect(rnd(i) * w, rnd(i + 1) * h, 4 + rnd(i + 2) * 10, 2); } g.fillStyle = '#d9b48a'; g.fillRect(0, h - 5, w, 5); });
 
 // ---------------- scene objects ----------------
@@ -139,7 +144,7 @@ function buildCamp() {
   mesh(cyl(.09, .1, .05, 14), M(0x3a3e44, { metalness: .7, roughness: .4 }), 0, .025, 0, lantern); mesh(cyl(.07, .07, .16, 14), new THREE.MeshBasicMaterial({ color: 0xffc070 }), 0, .13, 0, lantern, false);
   mesh(cyl(.06, .09, .05, 14), M(0x3a3e44, { metalness: .7, roughness: .4 }), 0, .235, 0, lantern); mesh(new THREE.TorusGeometry(.07, .008, 6, 14, Math.PI), M(0x333333, { metalness: .8 }), 0, .26, 0, lantern);
   { const lg = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); lg.position.y = .13; lg.scale.set(.7, .7, 1); lantern.add(lg); }
-  lanternLight = new THREE.PointLight(0xffa04a, 5, 8, 1.5); lanternLight.position.set(0, .35, 0); lantern.add(lanternLight);
+  lanternLight = new THREE.PointLight(0xffa04a, 5, 6, 2); lanternLight.position.set(0, .35, 0); lantern.add(lanternLight);
   // ---- spruce reflector wall behind the sleeper ----
   wall.g = new THREE.Group(); wall.g.position.z = WALLZ; camp.add(wall.g); wall.posts = []; wall.poles = []; wall.bough = [];
   const pm = pbr('bark_brown_02', .5, 2, { color: 0x8a7462 });
@@ -226,25 +231,24 @@ function F(d, ang = .5, dy = 0, fov = 38, o = {}) {
 const S = (p, l, fov = 40, mv) => (t, t0) => { const k = t - t0; return { p: mv ? p.clone().add(mv.clone().multiplyScalar(k)) : p, l, fov }; };
 const SHOTS = [
   [0, S(V(.5, 1.05, -2.4), V(-.25, .3, .9), 40, V(0, -.02, .06))],
-  [3.0, S(V(-.15, 1.3, .45), V(-.6, .18, 1.15), 36, V(0, -.02, .01))],
+  [3.0, S(V(.4, 2.75, -.3), V(-.6, .22, 1.15), 38, V(0, -.03, .02))],
   [4.3, S(V(.95, .72, -1.25), V(0, .25, .3), 38)],
-  [5.5, S(V(-.2, 1.2, .5), V(-.6, .18, 1.15), 34)],
+  [5.5, S(V(.25, 2.4, -.05), V(-.6, .22, 1.15), 36)],
   [6.18, F(1.35, .45, .05, 38, { ly: -.15 })],
   [LS[1], F(2.3, .55, -.2, 40, { ly: -.35 })],
-  [10.3, F(1.25, -.5, .05, 36)],
+  [10.3, S(V(-17.3, 1.75, -10.2), V(-19.6, 1.4, -11.0), 38, V(.03, 0, -.03))],
   [LS[2], F(1.8, .6, .1, 40, { ly: -.35 })],
   [14.0, S(V(.9, .75, -1.3), V(0, .3, .3), 38)],
-  [15.3, F(1.0, 1.1, .05, 36)],
+  [15.3, F(1.5, .8, .05, 38)],
   [16.6, S(V(-.5, .85, -2.3), V(.1, .65, .7), 40)],
-  [LS[3], S(V(2.7, 1.55, -2.3), V(.5, .65, .4), 42)],
+  [LS[3], S(V(2.9, 1.6, -2.2), V(.75, .85, .75), 44)],
   [20.4, S(V(-2.2, .62, -1.6), V(.2, .42, .2), 40)],
   [21.7, F(1.1, .6, .05, 36)],
   [LS[4], S(V(2.4, .95, -1.1), V(1.15, .45, .2), 38)],
-  [24.4, F(.95, 1.0, .05, 34)],
-  [LS[5], S(V(.95, 1.3, -1.35), V(0, .42, .15), 40)],
+  [24.4, F(1.45, .8, .05, 38)],
+  [LS[5], S(V(-2.7, 1.0, .05), V(.3, .55, .4), 36, V(.05, 0, 0))],
   [28.6, F(1.5, .7, .1, 40, { ly: -.3 })],
-  [30.6, S(V(2.9, .55, -.95), V(-.4, .42, 0), 34)],
-  [32.0, F(1.1, 1.15, .05, 36)],
+  [30.6, S(V(2.9, .55, -.95), V(-.4, .42, 0), 34, V(-.08, .02, .03))],
   [LS[6], S(V(1.4, .9, -1.5), V(0, .42, .1), 38)],
   [35.6, F(1.05, .35, .02, 36)],
   [LS[7], S(V(2.2, .95, -1.2), V(1.0, .42, 0), 38)],
@@ -262,17 +266,17 @@ const SHOTS = [
   [LS[12], t => ({ p: V(.75, 7.8, .45), l: V(.75, 0, .45), fov: 40, w: 1 })],
   [60.6, F(1.5, .6, .1, 40, { ly: -.2 })],
   [LS[13], S(V(-2.6, 1.6, 4.2), V(0, 1.0, 1.4), 42)],
-  [LS[14], S(V(1.9, 1.4, 1.15), V(-.1, 1.0, 2.0), 42)],
+  [LS[14], S(V(2.7, 1.75, .4), V(-.1, 1.0, 1.8), 44)],
   [68.9, S(V(2.9, 1.3, .2), V(0, .8, 1.5), 44)],
-  [LS[15], S(V(1.6, 1.05, .45), V(.15, .3, 1.3), 40)],
-  [73.8, F(1.3, .5, .05, 38, { ly: -.2 })],
+  [LS[15], S(V(2.4, 1.6, .2), V(.15, .4, 1.3), 42)],
+  [73.8, F(1.4, 1.3, .05, 38, { ly: -.2 })],
   [LS[16], F(1.25, .45, -.05, 38, { ly: -.3 })],
   [77.2, F(.9, .35, .0, 34)],
   [LS[17], S(V(2.9, 1.6, -.6), V(.3, .4, .8), 42)],
   [81.04, S(V(1.7, 2.3, .35), V(.15, .2, 1.05), 40)],
   [LS[18], S(V(3.4, 2.6, -2.0), V(0, .4, .8), 40, V(0, .08, 0))],
   [LS[19], S(V(-2.2, 1.2, -1.6), V(0, .4, 1.0), 42)],
-  [89.0, S(V(-.2, 1.2, .5), V(-.6, .18, 1.2), 34)],
+  [89.0, S(V(.25, 2.4, -.05), V(-.6, .22, 1.2), 36)],
   [LS[20], F(1.4, .5, .05, 38, { ly: -.2 })],
   [93.1, S(V(.75, .32, .36), V(.2, .1, .84), 40)],
   [94.0, F(.95, .35, .0, 34)],
@@ -421,7 +425,7 @@ window.frame = (t) => {
   // lantern: in hand while lost, then on the ground by the backpack
   lantern.visible = t >= LS[1];
   if (t < LS[2]) { lantern.position.copy(toLocal(hand(MK, 1))).add(V(0, -.3, 0)); } else lantern.position.set(-.5, 0, 1.75);
-  lanternLight.intensity = (t < LS[2] ? 4 : 5 * (1 - smooth(87.3, 89.5, t) * .9)) * (1 + .04 * Math.sin(t * 17));
+  lanternLight.intensity = .5 * (t < LS[2] ? 4 : 5 * (1 - smooth(87.3, 89.5, t) * .9)) * (1 + .04 * Math.sin(t * 17));
   // ---------- effects ----------
   puffs.reset();
   const L = (x, y, z) => camp.localToWorld(V(x, y, z));
@@ -479,6 +483,9 @@ window.frame = (t) => {
   moonL.position.set(cl.x - 9 + dawn * 20, lerp(14, 6, dawn), cl.z - 10); moonL.target.position.copy(cl);
   snow.update(t, camera.position, .4); snow.pts.material.opacity = .7 * (1 - dawn * .9); snow.pts.material.size = .05;
 
+  // fade smoke/puffs that drift right in front of the lens (no white-out when the camera is above the fire)
+  puffs.pool.forEach(s => { if (s.visible) s.material.opacity *= clamp((s.position.distanceTo(camera.position) - s.scale.x * .5 - .25) / 1.2); });
+  if (window.NOPUFF) puffs.pool.forEach(s => s.visible = false);
   if (window.NORENDER) return '';
   bokeh.uniforms.focus.value = camera.position.distanceTo(cl); bokeh.uniforms.aperture.value = sh.ap ?? .0035; renderer.setRenderTarget(null); composer.render();
   // ---------- 2D overlay ----------

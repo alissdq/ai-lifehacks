@@ -39,7 +39,7 @@ export function drawTag(ctx, text, ax, ay, t, t0, t1, side = 1) {
   const pop = easeBack(clamp((t - t0) / .35)), sw = Math.sin((t - t0) * 3) * .04 * (1 - clamp((t - t0) / 1.5));
   ctx.save(); ctx.globalAlpha = a; ctx.font = `800 30px ${SUB_FONT}`;
   const tw = ctx.measureText(text).width, w = tw + 54, h = 52;
-  const tx = clamp(ax + side * 70, 20 + w / 2, UI_W - 20 - w / 2), ty = clamp(ay - 120, 90, UI_H - 200);
+  const tx = clamp(ax + side * 70, 20 + w / 2, UI_W - 20 - w / 2), ty0 = clamp(ay - 120, 90, UI_H - 200), ty = Math.abs(ty0 - UI_H * .74) < 72 ? UI_H * .74 - 92 : ty0;
   // string
   ctx.strokeStyle = 'rgba(245,240,225,.95)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo((ax + tx) / 2, ay - 20, tx - side * (w / 2 - 14), ty); ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ax, ay, 5, 0, 7); ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
@@ -64,7 +64,9 @@ export function drawDim(ctx, label, x0, y0, x1, y1, t, t0, t1) {
   for (const [px, py, on] of [[x0, y0, 1], [x1, y1, k >= 1]]) if (on) { ctx.beginPath(); ctx.moveTo(px - nx * 16, py - ny * 16); ctx.lineTo(px + nx * 16, py + ny * 16); ctx.stroke(); }
   const head = (px, py, d) => { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - Math.cos(ang - .4) * 16 * d, py - Math.sin(ang - .4) * 16 * d); ctx.lineTo(px - Math.cos(ang + .4) * 16 * d, py - Math.sin(ang + .4) * 16 * d); ctx.closePath(); ctx.fill(); };
   head(x0, y0, -1); if (k >= 1) head(x1, y1, 1);
-  if (k >= 1 && label) { ctx.font = `800 30px ${SUB_FONT}`; const tw = ctx.measureText(label).width, mx = (x0 + x1) / 2 + nx * 30, my = (y0 + y1) / 2 + ny * 30;
+  if (k >= 1 && label) { ctx.font = `800 30px ${SUB_FONT}`; const tw = ctx.measureText(label).width; let mx = (x0 + x1) / 2 + nx * 30, my = (y0 + y1) / 2 + ny * 30;
+    mx = clamp(mx, tw / 2 + 28, UI_W - tw / 2 - 28);
+    if (Math.abs(my - UI_H * .74) < 80) my = UI_H * .74 - 84;
     ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(18,40,86,.85)'; rr(ctx, mx - tw / 2 - 12, my - 21, tw + 24, 42, 8); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, mx, my + 1); }
   ctx.restore();
