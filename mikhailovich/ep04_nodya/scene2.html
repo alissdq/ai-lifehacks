@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body><script type="module">
+// Episode 4: "Нодья". Deterministic: window.frame(t) renders time t and returns a JPEG data URL.
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { manager, rgbeLoader, V, preloadTex, pbr, clamp, lerp, ease, easeOut, easeBack, smooth, rnd, mesh, box, cyl, sph, M, canvasTex } from './js/util.js';
+import { buildWorld5 } from './js/world5.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { makeMikh, pose, blinkAt } from './js/mikh2.js';
+import { Puffs, Snow, makeArrow, arrowOpacity, makeFlow } from './js/fx.js';
+import { UI_W, UI_H, buildChunks, drawSubs, drawCard } from './js/ui.js';
+
+const W = UI_W, H = UI_H;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(40, W / H, .05, 800);
+const composer = new EffectComposer(renderer); composer.setPixelRatio(1); composer.setSize(W, H);
+const bokeh = new BokehPass(scene, camera, { focus: 2.5, aperture: .0035, maxblur: .007 });
+const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), .35, .5, .93);
+composer.addPass(new RenderPass(scene, camera)); composer.addPass(bokeh); composer.addPass(bloom); composer.addPass(new OutputPass());
+const out = document.createElement('canvas'); out.width = W; out.height = H; const ctx = out.getContext('2d');
+
+preloadTex(['snow_02', 'bark_brown_02']);
+let hdr; rgbeLoader.load('assets/hdri/snow_field.hdr', t => { t.mapping = THREE.EquirectangularReflectionMapping; hdr = t; });
+
+const between = (t, a, b) => t >= a && t < b;
+const END = 100.4;
+const LS = [0, 8.1, 12.06, 17.78, 22.88, 25.52, 33.06, 37.92, 43.84, 47.5, 49.64, 53.92, 57.96, 63.26, 65.54, 71.94, 75.76, 78.64, 83.32, 87.32, 91.76, 95.28];
+const LL = 2.4, LR = .17;           // nodya log length / radius
+const BACKPACK = V(.35, 0, 1.55), SEAT = .44;
+const WALLZ = 2.15, LIEZ = 1.2;
+const fl = (t, k) => 1 + .14 * Math.sin(t * 23 + k * 1.7) + .09 * Math.sin(t * 37 + k * 2.9) + .05 * Math.sin(t * 61 + k);
+
+function shake(t, t0, amp, dur) { const a = t - t0; if (a < 0 || a > dur) return V(0, 0, 0); const k = amp * (1 - a / dur); return V(Math.sin(a * 63) * k, Math.sin(a * 51 + 1) * k, Math.sin(a * 47 + 2) * k * .5); }
+function face(root, x, z) { root.rotation.y = Math.atan2(x - root.position.x, z - root.position.z); }
+
+// ---------------- textures ----------------
+const flameTex = canvasTex(64, 128, (g, w, h) => { const gr = g.createRadialGradient(32, 92, 2, 32, 80, 60); gr.addColorStop(0, 'rgba(255,250,210,1)'); gr.addColorStop(.25, 'rgba(255,200,80,.95)'); gr.addColorStop(.55, 'rgba(255,110,20,.6)'); gr.addColorStop(1, 'rgba(200,40,0,0)');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(32, 2); g.bezierCurveTo(44, 40, 62, 70, 56, 96); g.bezierCurveTo(50, 124, 14, 124, 8, 96); g.bezierCurveTo(2, 70, 20, 40, 32, 2); g.fill(); });
+const glowTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,220,150,1)'); gr.addColorStop(.25, 'rgba(255,150,50,.55)'); gr.addColorStop(1, 'rgba(255,100,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+const sparkTex = canvasTex(16, 16, (g) => { const gr = g.createRadialGradient(8, 8, 0, 8, 8, 8); gr.addColorStop(0, 'rgba(255,240,180,1)'); gr.addColorStop(.4, 'rgba(255,160,40,.8)'); gr.addColorStop(1, 'rgba(255,90,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 16); });
+const emberTex = canvasTex(256, 32, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) { const u = .25 + (rnd(i) - .5) * .32 * (.4 + rnd(i + 2) * .6), x = u * w, y = rnd(i + 1) * h, a = 1 - Math.abs(u - .25) / .16; g.fillStyle = `rgba(255,${120 + rnd(i + 3) * 100 | 0},30,${Math.max(0, a) * (.5 + rnd(i + 4) * .5)})`; g.fillRect(x - 1, y, 2 + rnd(i + 5) * 5, 1 + rnd(i + 6) * 2); }
+  const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(.17, 'rgba(255,90,10,0)'); gr.addColorStop(.25, 'rgba(255,110,20,.55)'); gr.addColorStop(.33, 'rgba(255,90,10,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+const ringTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#c9a070'; g.fillRect(0, 0, w, h); for (let r = 6; r < 64; r += 5 + rnd(r) * 3) { g.strokeStyle = `rgba(110,70,35,${.35 + rnd(r + 1) * .3})`; g.lineWidth = 1.5; g.beginPath(); g.arc(64 + rnd(r + 2) * 3, 64, r, 0, 7); g.stroke(); }
+  g.strokeStyle = 'rgba(70,40,20,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(64, 64); g.lineTo(110, 40); g.stroke(); g.strokeStyle = '#4a3020'; g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.stroke(); });
+const boughTex = canvasTex(256, 128, (g, w, h) => {
+  g.clearRect(0, 0, w, h); g.strokeStyle = '#4a3220'; g.lineWidth = 4; g.beginPath(); g.moveTo(4, 64); g.lineTo(250, 64); g.stroke();
+  for (let i = 0; i < 26; i++) { const x = 12 + i * 9; for (const s of [-1, 1]) { g.strokeStyle = i % 2 ? '#2f5a34' : '#3d6e3e'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, 64); g.quadraticCurveTo(x + 10, 64 + s * 20, x + 22, 64 + s * (44 - i * .9)); g.stroke();
+    for (let k = 0; k < 7; k++) { const px = x + 3 + k * 2.6, py = 64 + s * (5 + k * 5.5 - i * .1 * k); g.strokeStyle = (k + i) % 3 ? '#2a5030' : '#467a44'; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(px + 8, py + s * 3 - 4); g.moveTo(px, py); g.lineTo(px + 8, py + s * 3 + 4); g.stroke(); } } }
+});
+const charTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#16110e'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(255,${90 + rnd(i) * 90 | 0},20,${.5 + rnd(i + 1) * .5})`; g.lineWidth = 1 + rnd(i + 2) * 1.5; g.beginPath(); let x = rnd(i + 3) * w, y = rnd(i + 4) * h; g.moveTo(x, y); for (let k = 0; k < 3; k++) { x += (rnd(i * 7 + k) - .5) * 14; y += (rnd(i * 5 + k) - .5) * 14; g.lineTo(x, y); } g.stroke(); } });
+const birchBarkTex = canvasTex(64, 32, (g, w, h) => { g.fillStyle = '#f1ece2'; g.fillRect(0, 0, w, h); for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(30,25,20,.8)'; g.fillRect(rnd(i) * w, rnd(i + 1) * h, 4 + rnd(i + 2) * 10, 2); } g.fillStyle = '#d9b48a'; g.fillRect(0, h - 5, w, 5); });
+
+// ---------------- scene objects ----------------
+let lantern, lanternLight, WD, MK, puffs, snow, moonL, hemi, chunks, skyC, skyT, camp, logs = [], logMats = [], wedges = [], stakes = [], flames = [], flameGlow = [], fireLight, sparks, barkG, twigs = [],
+  sf = {}, matchG, matchFlame, backpack, wall = {}, bed = [], flows = {}, arrows = {}, stick2, distLine, burnt = {}, logPile = [];
+
+function skyDraw(k) {
+  const g = skyC.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512);
+  const c = (a, b) => { const A = new THREE.Color(a), B = new THREE.Color(b); return '#' + A.lerp(B, k).getHexString(); };
+  gr.addColorStop(0, c('#0e1938', '#4f72b0')); gr.addColorStop(.42, c('#24376a', '#9fb0d8')); gr.addColorStop(.6, c('#4a5a8e', '#e8b5a8')); gr.addColorStop(.72, c('#7d7ca8', '#ffc994')); gr.addColorStop(1, c('#8f8bb0', '#f6d8c2'));
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 512); skyT.needsUpdate = true;
+}
+
+function buildCamp() {
+  camp = new THREE.Group(); scene.add(camp);
+  // ---- nodya logs (axis along local x) ----
+  const ringM = new THREE.MeshStandardMaterial({ map: ringTex, roughness: .9 });
+  for (let i = 0; i < 2; i++) {
+    const bm = pbr('bark_brown_02', 1.5, 3, { color: 0x9a8270 }); const et = emberTex.clone(); et.needsUpdate = true; if (i) et.offset.x = .5;
+    bm.emissiveMap = et; bm.emissive = new THREE.Color(0xff6a1a); bm.emissiveIntensity = 0; logMats.push(bm);
+    const g = new THREE.CylinderGeometry(LR, LR * (i ? .96 : 1.04), LL, 22, 1); const m = new THREE.Mesh(g, [bm, ringM, ringM]); m.rotation.z = Math.PI / 2; m.castShadow = m.receiveShadow = true;
+    const piv = new THREE.Group(); piv.add(m); camp.add(piv); logs.push(piv);
+  }
+  // ash + coal bed under the nodya
+  const ash = mesh(new THREE.CircleGeometry(1, 24), M(0x14110e, { roughness: 1 }), 0, .01, 0, camp, false); ash.rotation.x = -Math.PI / 2; ash.scale.set(1.45, .42, 1); camp.userData.ash = ash;
+  // ---- wedges ----
+  const wm = M(0xc8a070, { roughness: .8 });
+  for (const s of [-1, 1]) { const sh = new THREE.Shape(); sh.moveTo(0, -.012); sh.lineTo(.42, -.05); sh.lineTo(.42, .05); sh.lineTo(0, .012); sh.lineTo(0, -.012);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: .09, bevelEnabled: false }).translate(-.21, 0, -.045); g.rotateY(Math.PI / 2); const w = mesh(g, wm, s * 1.0, 0, 0, camp); wedges.push(w); }
+  // ---- side stakes ----
+  const stM = pbr('bark_brown_02', .4, 1.2, { color: 0x8a7462 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const st = mesh(new THREE.CylinderGeometry(.035, .03, .9, 8), stM, sx * .95, .35, sz * (LR + .06), camp); const tip = mesh(new THREE.ConeGeometry(.03, .1, 8), stM, 0, -.5, 0, st); tip.rotation.x = Math.PI; stakes.push(st); }
+  // ---- flames along the gap ----
+  const fMat = () => new THREE.SpriteMaterial({ map: flameTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  for (let i = 0; i < 52; i++) { const r = i % 26; const s = new THREE.Sprite(fMat()); s.userData = { x: -1.14 + r / 25 * 2.28 + (rnd(i) - .5) * .05, z: i < 26 ? .11 : -.11, k: i, h: .65 + rnd(i + 30) * .7 }; camp.add(s); flames.push(s); }
+  for (let i = 0; i < 6; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.userData.x = -1 + i * .4; camp.add(s); flameGlow.push(s); }
+  fireLight = new THREE.PointLight(0xff8a35, 0, 10, 2); camp.add(fireLight);
+  // sparks
+  { const n = 60, pos = new Float32Array(n * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    sparks = new THREE.Points(g, new THREE.PointsMaterial({ map: sparkTex, size: .07, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sparks.frustumCulled = false; camp.add(sparks); sparks.userData.n = n; }
+  // ---- birch bark + twigs tinder in the gap ----
+  barkG = new THREE.Group(); camp.add(barkG);
+  const bbm = new THREE.MeshStandardMaterial({ map: birchBarkTex, roughness: .7, side: THREE.DoubleSide });
+  for (let i = 0; i < 7; i++) { const b = mesh(new THREE.CylinderGeometry(.06, .06, .26, 10, 1, true, 0, 4.6), bbm, -.9 + i * .3, 0, (rnd(i) - .5) * .06, barkG); b.rotation.set(Math.PI / 2, 0, (rnd(i + 3) - .5) * .8); b.userData.base = b.position.clone(); }
+  const tm = M(0x6a4a30, { roughness: .9 });
+  for (let i = 0; i < 12; i++) { const tw = mesh(cyl(.008, .012, .5, 5), tm, -1 + i * .18, 0, 0, barkG); tw.rotation.set(0, (rnd(i + 9) - .5) * .5, Math.PI / 2 + (rnd(i) - .5) * .3); tw.userData.base = tw.position.clone(); twigs.push(tw); }
+  // ---- small ordinary campfire (teepee) ----
+  sf.g = new THREE.Group(); camp.add(sf.g); sf.sticks = [];
+  const skm = M(0x5a4030, { roughness: .9 });
+  for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; const p = new THREE.Group(); p.rotation.y = a; sf.g.add(p); const s = mesh(cyl(.02, .028, .62, 6), skm, 0, .24, .13, p); s.rotation.x = -.45; sf.sticks.push(s); }
+  sf.flames = []; for (let i = 0; i < 9; i++) { const s = new THREE.Sprite(fMat()); s.userData.k = i; sf.g.add(s); sf.flames.push(s); }
+  sf.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sf.g.add(sf.glow);
+  sf.ring = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; sf.ring.push(mesh(sph(.08, 8), M(0x6c6a68, { roughness: .9 }), Math.cos(a) * .34, .04, Math.sin(a) * .34, sf.g)); }
+  // ---- match ----
+  matchG = new THREE.Group(); mesh(cyl(.004, .004, .09, 5), M(0xe8d2a0), 0, .045, 0, matchG); mesh(sph(.009, 6), M(0x9a2a1a), 0, .095, 0, matchG);
+  matchFlame = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); matchFlame.position.y = .12; matchFlame.scale.set(.04, .08, 1); matchG.add(matchFlame);
+  matchG.userData.light = new THREE.PointLight(0xffa040, 0, 3, 1.6); matchG.add(matchG.userData.light);
+  // ---- backpack ----
+  backpack = new THREE.Group(); camp.add(backpack); backpack.position.copy(BACKPACK);
+  mesh(new RoundedBoxGeometry(.6, .42, .4, 3, .1), M(0x5a6b3a, { roughness: .85 }), 0, .21, 0, backpack); mesh(new RoundedBoxGeometry(.42, .2, .14, 2, .05), M(0x4c5c30, { roughness: .85 }), 0, .2, .22, backpack);
+  mesh(cyl(.08, .08, .62, 12), M(0x7a3a2a, { roughness: .9 }), 0, .46, -.05, backpack).rotation.z = Math.PI / 2; // rolled mat
+  // ---- lantern ----
+  lantern = new THREE.Group(); camp.add(lantern);
+  mesh(cyl(.09, .1, .05, 14), M(0x3a3e44, { metalness: .7, roughness: .4 }), 0, .025, 0, lantern); mesh(cyl(.07, .07, .16, 14), new THREE.MeshBasicMaterial({ color: 0xffc070 }), 0, .13, 0, lantern, false);
+  mesh(cyl(.06, .09, .05, 14), M(0x3a3e44, { metalness: .7, roughness: .4 }), 0, .235, 0, lantern); mesh(new THREE.TorusGeometry(.07, .008, 6, 14, Math.PI), M(0x333333, { metalness: .8 }), 0, .26, 0, lantern);
+  { const lg = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); lg.position.y = .13; lg.scale.set(.7, .7, 1); lantern.add(lg); }
+  lanternLight = new THREE.PointLight(0xffa04a, 5, 8, 1.5); lanternLight.position.set(0, .35, 0); lantern.add(lanternLight);
+  // ---- spruce reflector wall behind the sleeper ----
+  wall.g = new THREE.Group(); wall.g.position.z = WALLZ; camp.add(wall.g); wall.posts = []; wall.poles = []; wall.bough = [];
+  const pm = pbr('bark_brown_02', .5, 2, { color: 0x8a7462 });
+  for (const s of [-1, 1]) wall.posts.push(mesh(cyl(.04, .045, 1.6, 8), pm, s * 1.15, .7, .05, wall.g));
+  for (let i = 0; i < 6; i++) { const p = mesh(cyl(.045, .05, 2.5, 8), pm, 0, .1 + i * .21, -.02, wall.g); p.rotation.z = Math.PI / 2; wall.poles.push(p); }
+  const bm = new THREE.MeshStandardMaterial({ map: boughTex, transparent: true, alphaTest: .4, side: THREE.DoubleSide, roughness: .9 });
+  for (let i = 0; i < 16; i++) { const b = mesh(new THREE.PlaneGeometry(1.0, .55), bm, -.85 + (i % 4) * .57, .25 + Math.floor(i / 4) * .3, -.08 - (i % 2) * .02, wall.g); b.rotation.set(-.12, (rnd(i) - .5) * .4, (rnd(i + 2) - .5) * .5 + (i % 2 ? .3 : -.3)); b.userData.base = b.position.clone(); wall.bough.push(b); }
+  // ---- bough bed ----
+  for (let i = 0; i < 10; i++) { const b = mesh(new THREE.PlaneGeometry(1.05, .55), bm, -1.0 + (i % 5) * .5, .03 + i * .004, LIEZ - .2 + (i > 4 ? .42 : 0) + (rnd(i) - .5) * .1, camp); b.rotation.set(-Math.PI / 2, 0, (rnd(i + 3) - .5) * .9); b.userData.base = b.position.clone(); bed.push(b); }
+  // ---- extra sticks / firewood pile, thrown stick ----
+  stick2 = mesh(cyl(.02, .025, .55, 6), M(0x5a4030, { roughness: .9 }), 0, 0, 0, camp);
+  // ---- distance gauge (dashed) ----
+  distLine = new THREE.Group(); camp.add(distLine);
+  for (let i = 0; i < 7; i++) { const d = mesh(box(.012, .012, .09), new THREE.MeshBasicMaterial({ color: 0x5fe3ff, depthTest: false, transparent: true }), 0, 0, .07 + i * .14, distLine, false); d.renderOrder = 999; }
+  for (const z of [0, 1.0]) { const e = mesh(box(.14, .012, .012), new THREE.MeshBasicMaterial({ color: 0x5fe3ff, depthTest: false, transparent: true }), 0, 0, z, distLine, false); e.renderOrder = 999; }
+}
+
+function buildFx() {
+  puffs = new Puffs(scene, 600); snow = new Snow(scene, 1600);
+  const mk = (pts, n, col) => { const f = makeFlow(new THREE.CatmullRomCurve3(pts), n, camp); f.items.forEach(a => { a.userData.mat.color.set(col); a.scale.setScalar(2.0); }); return f; };
+  const Y = 0xffb03a, C = 0x6fd8ff;
+  flows.airL = mk([V(.4, .45, -1.0), V(.2, .42, -.45), V(0, .43, -.05)], 5, C);
+  flows.airR = mk([V(-.4, .45, 1.0), V(-.2, .42, .45), V(0, .43, .05)], 5, C);
+  flows.airE = mk([V(1.9, .44, 0), V(1.4, .43, 0), V(1.0, .43, 0)], 4, C);
+  flows.heatAway = [mk([V(-.3, .7, .2), V(-.3, 1.2, 1.2), V(-.2, 1.9, 2.4), V(-.2, 2.8, 3.4)], 6, Y), mk([V(.5, .7, .2), V(.6, 1.0, 1.4), V(.7, 1.5, 2.8), V(.8, 2.3, 3.9)], 6, Y)];
+  flows.heatTo = [mk([V(-.4, .65, .2), V(-.4, .75, 1.1), V(-.4, .75, WALLZ - .12)], 5, Y), mk([V(.4, .65, .2), V(.4, .9, 1.1), V(.4, 1.05, WALLZ - .12)], 5, Y)];
+  flows.heatBack = [mk([V(-.4, .75, WALLZ - .15), V(-.4, .45, 1.6), V(-.4, .3, LIEZ + .1)], 5, Y), mk([V(.4, 1.0, WALLZ - .15), V(.4, .6, 1.6), V(.4, .35, LIEZ + .1)], 5, Y)];
+  flows.cold = [-.6, 0, .6].map(x => mk([V(x, .35, LIEZ), V(x, .12, LIEZ), V(x, -.12, LIEZ)], 3, C));
+  arrows.wind = []; for (let i = 0; i < 6; i++) { const a = makeArrow(.6, .03); scene.add(a); arrows.wind.push(a); }
+}
+
+let inited = false;
+manager.onLoad = async () => {
+  if (inited) return; inited = true;
+  const words = await (await fetch('words.json')).json(); chunks = buildChunks(words);
+  scene.environment = hdr; scene.environmentIntensity = .1;
+  skyC = document.createElement('canvas'); skyC.width = 64; skyC.height = 512; skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace; scene.background = skyT; skyDraw(0);
+  scene.fog = new THREE.Fog(0x46557f, 7, 42);
+  hemi = new THREE.HemisphereLight(0x8aa0dc, 0x3a4058, 1.0); scene.add(hemi);
+  moonL = new THREE.DirectionalLight(0xa9bcff, .75); moonL.castShadow = true; moonL.shadow.mapSize.set(2048, 2048);
+  Object.assign(moonL.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 60 }); moonL.shadow.bias = -.0004; moonL.shadow.normalBias = .02; scene.add(moonL, moonL.target);
+  WD = buildWorld5(scene);
+  buildCamp(); buildFx();
+  MK = makeMikh(); MK.root.scale.setScalar(.8); camp.add(MK.root);
+  // charred boot (right leg) + sock poking through
+  { const L = MK.legs[0]; burnt.orig = [L.boot.material, L.sole.material]; burnt.mat = new THREE.MeshStandardMaterial({ map: charTex, roughness: 1, emissiveMap: charTex, emissive: 0xff5010, emissiveIntensity: 0 });
+    burnt.sock = mesh(sph(.07, 10), M(0xc8302a, { roughness: 1 }), 0, -.38, .12, L.kn); burnt.sock.visible = false; burnt.leg = L; }
+  window.ready = true;
+};
+
+// ---------------- fire levels ----------------
+function nodyaFire(x, t) {
+  if (t < 30.7) return 0;
+  const ax = Math.abs(x);
+  if (t < 33.06) return smooth(0, .25, (t - 30.7) * .75 - ax) ;
+  if (t < 37.0) return lerp(1, .12, smooth(33.4, 36.0, t)) * (1 - smooth(36.4, 36.9, t));
+  if (t < 42.0) return 0;
+  if (t < 43.84) return smooth(0, .25, (t - 42.0) * .9 - ax);
+  let k = 1;
+  if (t >= 47.9 && t < 52.6) k = 1.15;
+  if (t >= 83.32) k = lerp(1, .55, smooth(83.4, 87.0, t));
+  if (t >= 87.32) k = lerp(.55, .28, smooth(87.4, 91.0, t));
+  return k;
+}
+function smallFire(t) {
+  if (t < 8.1) return t < 4.3 ? 1 : lerp(1, .12, smooth(4.3, 5.6, t)) * (1 - smooth(5.8, 6.5, t));
+  if (t < 12.3) return 0;
+  let k = smooth(12.3, 12.9, t);
+  k = lerp(k, .15, smooth(13.9, 14.8, t)); k = lerp(k, 1, smooth(15.5, 15.9, t)); k = lerp(k, .15, smooth(16.2, 16.9, t)); k = lerp(k, .8, smooth(17.0, 17.3, t));
+  return k * (1 - smooth(17.8, 18.8, t));
+}
+
+// ---------------- shots (camp-local coordinates unless w:1) ----------------
+const SHOTS = [
+  [0, t => ({ p: V(-1.8 + t * .08, 2.4 - t * .1, -2.6 + t * .12), l: V(0, .3, .7), fov: 40 })],
+  [LS[0] + 4.2, t => ({ p: V(1.1, 1.0, 2.5 - (t - 4.2) * .05), l: V(0, .25, .4), fov: 40 })],
+  [6.18, t => ({ p: V(.7, .95, -1.0), l: V(.2, .6, 1.0), fov: 40 })],
+  [LS[1], t => { const x = -21.5 + (t - 8.1) * .9; return { p: V(-16.6 - (t - 8.1) * .2, 1.5, -11.6), l: V(Math.min(x, -19.6), 1.0, -11), fov: 42 }; }],
+  [10.3, t => ({ p: V(-16.4 + (t - 10.3) * .25, 2.4, -12.6), l: V(-19.6, 1.1, -11), fov: 44 })],
+  [LS[2], t => ({ p: V(-.9, 1.15, -1.7 + (t - 12.06) * .05), l: V(.1, .4, .6), fov: 40 })],
+  [15.3, t => ({ p: V(1.9, 1.3, -1.5), l: V(.1, .4, .5), fov: 42 })],
+  [LS[3], t => ({ p: V(2.4, 1.9, -2.6), l: V(.3, .45, .3), fov: 40 })],
+  [20.4, t => ({ p: V(-2.2, 1.6, -2.4 + (t - 20.4) * .08), l: V(.3, .7, .4), fov: 40 })],
+  [LS[4], t => ({ p: V(2.6, 1.0, -1.2), l: V(1.1, .5, .4), fov: 40 })],
+  [LS[5], t => ({ p: V(-1.6, 1.3, 1.8 - (t - 25.52) * .05), l: V(0, .4, .2), fov: 40 })],
+  [28.6, t => ({ p: V(-1.4, .9, 1.3), l: V(-.3, .42, 0), fov: 40 })],
+  [30.6, t => ({ p: V(2.7, 1.15, 2.0), l: V(-.2, .45, 0), fov: 40 })],
+  [LS[6], t => ({ p: V(2.6, .62, .08), l: V(0, .48, 0), fov: 40 })],
+  [35.6, t => ({ p: V(-.5, 1.25, -1.7), l: V(.3, .7, 1.3), fov: 40 })],
+  [LS[7], t => ({ p: V(2.5, .8, -.8), l: V(1.0, .45, .1), fov: 40 })],
+  [40.2, t => ({ p: V(-2.6, .58, .05), l: V(0, .5, 0), fov: 40 })],
+  [41.9, t => ({ p: V(2.2, 1.0, -.9), l: V(0, .42, 0), fov: 40 })],
+  [LS[8], t => ({ p: V(2.9 - (t - 43.84) * .12, 1.05, 1.7), l: V(-.3, .5, 0), fov: 40 })],
+  [LS[9], t => ({ p: V(3.0, 1.5, -2.6), l: V(0, .3, -.3), fov: 40 })],
+  [LS[10], t => ({ p: V(2.4, 1.5, -1.7), l: V(0, .45, .2), fov: 40 })],
+  [51.9, t => ({ p: V(1.8, 1.1, -1.5), l: V(0, .55, 0), fov: 40 })],
+  [LS[11], t => ({ p: V(4.0, 1.4, .9), l: V(0, .75, .8), fov: 44 })],
+  [56.0, t => ({ p: V(2.4, 1.15, .6), l: V(.3, .95, 1.4), fov: 40 })],
+  [LS[12], t => ({ p: V(.75, 7.8, .45), l: V(.75, 0, .45), fov: 40, w: 1 })],
+  [LS[13], t => ({ p: V(-2.6, 1.6, 4.2), l: V(0, 1.0, 1.4), fov: 42 })],
+  [LS[14], t => ({ p: V(4.4, 1.7, 1.3), l: V(0, .7, 1.2), fov: 44 })],
+  [68.9, t => ({ p: V(4.6, 1.1, 1.15), l: V(0, .65, 1.15), fov: 44 })],
+  [LS[15], t => ({ p: V(2.6, 1.7, .2), l: V(0, .2, 1.25), fov: 40 })],
+  [LS[16], t => ({ p: V(2.3, 1.1, -.2), l: V(.1, .6, 1.0), fov: 40 })],
+  [LS[17], t => ({ p: V(4.2, 1.3, .7), l: V(0, .45, .7), fov: 44 })],
+  [81.04, t => ({ p: V(2.4, 1.9, -.4), l: V(0, .3, 1.0), fov: 40 })],
+  [LS[18], t => ({ p: V(3.6, 3.0 + (t - 83.32) * .1, -2.2), l: V(0, .4, .8), fov: 40 })],
+  [LS[19], t => ({ p: V(-2.6, 1.7, -1.4), l: V(0, .5, 1.0), fov: 40 })],
+  [89.0, t => ({ p: V(.05, 1.35, LIEZ + .1), l: V(-.75, .25, LIEZ), fov: 40 })],
+  [LS[20], t => ({ p: V(2.2, 1.2, .5), l: V(.1, .5, 1.1), fov: 42 })],
+  [93.1, t => ({ p: V(.75, .32, .36), l: V(.2, .1, .84), fov: 40 })],
+  [94.0, t => ({ p: V(1.9, 1.0, -.2), l: V(.15, .6, .9), fov: 40 })],
+  [LS[21], t => ({ p: V(3.4 + (t - 95.28) * .25, 1.4 + (t - 95.28) * .3, .7), l: V(.3, 1.0, 1.1), fov: 40 })],
+];
+function shotAt(t) { let i = 0; while (i < SHOTS.length - 1 && t >= SHOTS[i + 1][0]) i++; return i; }
+
+function hand(P, i) { return P.arms[i].el.localToWorld(V(0, -.3, .02)); }
+const toLocal = v => camp.worldToLocal(v.clone());
+
+// ---------------- frame ----------------
+const PIX = new Uint8Array(W * H * 4), raw = document.createElement('canvas'); raw.width = W; raw.height = H; const rawCtx = raw.getContext('2d'), IMG = rawCtx.createImageData(W, H);
+const VIG = (() => { const g = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.35)'); return g; })();
+window.frame = (t) => {
+  const si = shotAt(t), sh = window.CAM ? window.CAM(t) : SHOTS[si][1](t);
+  const dawn = smooth(87.6, 90.5, t);
+  const rot = ease(clamp((t - 58.5) / 1.4)) * Math.PI / 2;
+  camp.rotation.y = rot; camp.updateMatrixWorld(true);
+
+  // ---------- logs ----------
+  const logsOn = t >= 18.9;
+  const gap = lerp(.012, .09, ease(clamp((t - 40.4) / .7)));
+  const yTop = 3 * LR + gap;
+  logs[0].visible = logsOn; logs[1].visible = t >= 20.7;
+  { const k = clamp((t - 18.9) / .45); logs[0].position.set(0, LR + (1 - easeOut(k)) * 1.6, 0); logs[0].rotation.set(0, 0, 0); }
+  { const k = clamp((t - 20.7) / .45); let p = V(0, yTop + (1 - easeOut(k)) * 1.6, 0), rx = 0;
+    if (t >= 47.9 && t < 52.6) { const r = ease(clamp((t - 47.9) / .8)); const ground = V(0, LR, -.62); p = p.clone().lerp(ground, r); p.y += Math.sin(r * Math.PI) * .08; rx = -(r * .62) / LR;
+      if (t >= 52.0) { const b = ease(clamp((t - 52.0) / .6)); p = ground.clone().lerp(V(0, yTop, 0), b); p.y += Math.sin(b * Math.PI) * .35; rx = -.62 / LR * (1 - b); } }
+    logs[1].position.copy(p); logs[1].rotation.set(rx, 0, 0); }
+  // burn-down over the night: logs shrink a little and char
+  const burnK = smooth(83.4, 91.0, t);
+  logs.forEach((l, i) => { l.children[0].scale.set(1 - burnK * .18, 1, 1 - burnK * .18); });
+  camp.userData.ash.visible = t >= 12.06;
+  // wedges & stakes
+  wedges.forEach((w, i) => { const s = i ? 1 : -1, k = ease(clamp((t - 38.4 - i * .5) / .5)); w.visible = t >= 38.4 + i * .5 && t < 47.9 || t >= 52.6;
+    w.position.set(s * 1.0, 2 * LR + gap / 2 + .002, lerp(.7, 0, k)); });
+  stakes.forEach((st, i) => { const k = clamp((t - 50.3 - i * .22) / .35); st.visible = k > 0; st.position.y = .35 + (1 - easeOut(k)) * 1.2; });
+  // fire along the nodya
+  let fsum = 0;
+  flames.forEach((s, i) => { const ud = s.userData; const lvl = logsOn ? nodyaFire(ud.x, t) * (t >= 47.9 && t < 52.6 ? .9 : 1) : 0; fsum += lvl; const f = fl(t, ud.k);
+    s.visible = lvl > .02; if (!s.visible) return; const top = (t >= 47.9 && t < 52.6) ? 2 * LR + .02 : 2 * LR + gap * .5;
+    s.position.set(ud.x, top + .1 * lvl * f + .04, ud.z * (1 + .2 * Math.sin(t * 5 + i)) + (t >= 47.9 && t < 52.6 ? 0 : 0));
+    const hh = ud.h * (1 + .25 * Math.sin(t * 3.1 + ud.k * 1.3)); s.scale.set(.17 * lvl * f, .46 * hh * lvl * (f * f), 1); s.position.y += .12 * hh * lvl; s.material.opacity = Math.min(.72, lvl * .8); s.material.rotation = Math.sin(t * 7 + i) * .12; });
+  const fireK = fsum / flames.length;
+  flameGlow.forEach((g, i) => { const lvl = logsOn ? nodyaFire(g.userData.x, t) : 0; g.visible = lvl > .02; g.position.set(g.userData.x, 2 * LR + .2, 0); g.scale.setScalar(1.2 * lvl * fl(t, i + 40)); g.material.opacity = .3 * lvl; });
+  logMats.forEach((m, i) => { m.emissiveIntensity = (fireK * 2.2 + burnK * 1.2) * fl(t, 90 + i) * (i === 1 && t >= 47.9 && t < 52.6 ? .4 : 1); });
+  // small campfire
+  const sfk = smallFire(t);
+  sf.g.visible = t < 8.1 || between(t, 12.06, 18.9);
+  if (sf.g.visible) { const burnt = t < 8.1 ? smooth(4.3, 6.3, t) : smooth(13.9, 14.8, t) * (1 - smooth(15.4, 15.7, t)) * .6 + smooth(16.2, 18.5, t) * .5;
+    sf.sticks.forEach((s, i) => { s.scale.set(1, 1 - burnt * .5, 1); s.material.color.setRGB(lerp(.35, .12, burnt), lerp(.25, .1, burnt), lerp(.19, .09, burnt)); });
+    sf.flames.forEach((s, i) => { const f = fl(t, i); const a = i / 9 * 6.28; s.visible = sfk > .02; s.position.set(Math.cos(a) * .08 * (i % 3), .2 + .18 * sfk * f, Math.sin(a) * .08 * (i % 3)); s.scale.set(.28 * sfk * f, .55 * sfk * f * f, 1); s.material.opacity = Math.min(1, sfk * 1.2); });
+    sf.glow.visible = sfk > .01; sf.glow.position.y = .3; sf.glow.scale.setScalar(1.6 * sfk); sf.glow.material.opacity = .6 * sfk; }
+  // tinder
+  barkG.visible = between(t, 26.3, 33.2);
+  barkG.children.forEach((b, i) => { const k = easeOut(clamp((t - 26.4 - i * .16) / .4)); b.position.copy(b.userData.base).add(V(0, 2 * LR + gap / 2, (1 - k) * .7)); b.scale.setScalar(Math.max(.01, k) * (1 - smooth(31.5, 33.0, t) * .8)); });
+  // fire light
+  const lightK = Math.max(fireK * 1.1, sfk * .75) * fl(t, 7);
+  fireLight.position.set(0, logsOn ? .75 : .45, .25); fireLight.intensity = 4.5 * lightK + (t > 87.3 ? 0 : 0);
+  // sparks
+  { const a = sparks.geometry.attributes.position.array, n = sparks.userData.n; const on = Math.max(fireK, sfk * .6);
+    for (let i = 0; i < n; i++) { const life = .9 + rnd(i) * .9, ph = ((t / life) + rnd(i + 1)) % 1, x0 = logsOn ? (rnd(i + 2) - .5) * 2.2 : (rnd(i + 2) - .5) * .2;
+      let burstK = 0; if (between(t, 76.4, 77.6) && i < 24) { const u = clamp((t - 76.4 - rnd(i + 7) * .3) / .7); burstK = u; a.set([lerp(.2 + (rnd(i) - .5) * .5, .25 + (rnd(i + 3) - .5) * .4, u), .55 + Math.sin(u * Math.PI) * .6 + (u > .8 ? -.1 : 0), lerp(.1, BACKPACK.z - .5 + rnd(i + 4) * .2, u)], i * 3); continue; }
+      const vis = rnd(i + 5) < on * .9; a.set([x0 + Math.sin(t * 3 + i) * .05 * ph, vis ? (logsOn ? 2 * LR + .1 : .3) + ph * (1.2 + rnd(i + 6)) : -50, (rnd(i + 8) - .5) * .25 + ph * (t >= 53.9 && t < 58.5 ? .8 : t < 53.9 ? -.3 : 0)], i * 3); }
+    sparks.geometry.attributes.position.needsUpdate = true; sparks.visible = on > .02 || between(t, 76.4, 77.6); }
+  // wall + bed
+  const wallOn = t >= 66.1;
+  wall.g.visible = wallOn;
+  wall.posts.forEach((p, i) => { const k = clamp((t - 66.1 - i * .25) / .35); p.visible = k > 0; p.position.y = .7 + (1 - easeOut(k)) * 1.4; });
+  wall.poles.forEach((p, i) => { const k = clamp((t - 66.7 - i * .17) / .35); p.visible = k > 0; p.position.y = .1 + i * .21 + (1 - easeOut(k)) * 1.2; });
+  wall.bough.forEach((b, i) => { const k = clamp((t - 67.6 - i * .07) / .35); b.visible = k > 0; b.position.copy(b.userData.base).add(V(0, (1 - easeOut(k)) * .8, 0)); b.scale.setScalar(Math.max(.01, k)); });
+  bed.forEach((b, i) => { const k = clamp((t - 72.3 - i * .1) / .35); b.visible = k > 0; b.position.copy(b.userData.base).add(V(0, (1 - easeOut(k)) * 1.0, 0)); b.scale.setScalar(Math.max(.01, k)); });
+  backpack.visible = t >= 12.06;
+  distLine.visible = between(t, 79.9, 82.6); distLine.position.set(.45, .06, LR + .02); distLine.children.forEach(c => c.material.opacity = smooth(79.9, 80.3, t) * (1 - smooth(82.2, 82.6, t)));
+
+  // ---------- Mikhailovich ----------
+  const P = { blink: blinkAt(t + .7), wind: 0 };
+  const R0 = MK.root; R0.visible = true; R0.rotation.order = 'XYZ'; R0.rotation.set(0, 0, 0);
+  const sitPack = () => { R0.position.set(BACKPACK.x, SEAT - .66, BACKPACK.z - .02); face(R0, BACKPACK.x - .15, 0); P.sit = 1; P.arms = [[-.75, .12, -.75], [-.75, .12, -.75]]; P.head = [0, .1, 0]; };
+  const kneel = (x, z, fx, fz) => { R0.position.set(x, -.42, z); face(R0, fx, fz); P.sit = 1; P.lean = .35; P.arms = [[-1.0, .1, -.6], [-1.0, .1, -.6]]; P.head = [0, .25, 0]; };
+  const lie = (x, z) => { R0.rotation.order = 'YXZ'; R0.rotation.set(-Math.PI / 2, Math.PI / 2, 0); R0.position.set(x, .2, z); P.arms = [[-.15, .25, -.2], [-.15, .25, -.2]]; P.head = [0, -.15, 0]; };
+  stick2.visible = false; matchG.visible = false;
+  let shiver = 0;
+  if (t < 6.3) { lie(.95, LIEZ - .05); P.blink = true; P.head = [-.35, -.15, 0]; if (t > 5.4) { shiver = smooth(5.4, 6.0, t); P.blink = t < 5.9; } }
+  else if (t < LS[1]) { R0.position.set(.25, -.45, 1.1); face(R0, 0, 0); P.sit = 1; shiver = 1; P.arms = [[-.6, -.45, -2.1], [-.6, -.45, -2.1]]; P.lean = .25; P.head = [Math.sin(t * 2) * .2, .2, 0]; P.twist = Math.sin(t * 42) * .05; }
+  else if (t < LS[2]) { const x = Math.min(-21.5 + (t - 8.1) * .9, -19.6); R0.position.set(x, 0, -11); R0.rotation.y = Math.PI / 2;
+    const walking = x < -19.61; P.step = walking ? t * 7 : 0; P.arms = walking ? [[Math.sin(t * 7) * .4, .1, -.3], [-Math.sin(t * 7) * .4, .1, -.3]] : [[-.3, .2, -.6], [-.3, .2, -.6]];
+    if (!walking) { P.head = [Math.sin((t - 10.2) * 2.2) * .9, .05, 0]; R0.rotation.y = Math.PI / 2 + Math.sin((t - 10.2) * .9) * .9; } }
+  else if (t < LS[3]) { kneel(.15, .95, 0, 0);
+    if (t < 12.9) { const k = smooth(12.3, 12.6, t); P.arms[1] = [-1.5 * k - .8, .1, -.2]; }
+    else { P.lean = .2; P.arms = [[-.9, -.2, -1.5], [-.9, -.2, -1.5]]; P.head = [0, .15, 0]; }
+    for (const tt of [15.2, 16.75]) if (between(t, tt, tt + .55)) { const k = Math.sin(clamp((t - tt) / .55) * Math.PI); P.arms[1] = [-.8 - k * 1.2, .1, -.3]; P.lean = .3; }
+    if (t > 14.6 && t < 15.2) { P.head = [0, .35, .15]; P.blink = (t % .9) < .4; } }
+  else if (t < LS[4]) { R0.position.set(1.0, 0, 1.15); face(R0, 0, 0); P.arms = [[-.3, .2, -.4], [-.3, .2, -.4]];
+    for (const tt of [18.5, 20.3]) if (between(t, tt, tt + .8)) { const k = Math.sin(clamp((t - tt) / .8) * Math.PI); P.arms = [[-1.4 * k - .3, .2, -.6], [-1.4 * k - .3, .2, -.6]]; P.lean = .25 * k; }
+    if (t > 21.7) { P.arms = [[-.2, .6, -.2], [-.2, .6, -.2]]; P.head = [0, .2, 0]; } }
+  else if (t < LS[5]) { kneel(1.45, .55, 1.15, 0); const k = smooth(23.4, 23.8, t); P.arms[1] = [lerp(-1.0, -1.35, k), .0, -.3]; P.head = [0, .35, 0];
+    if (t > 24.5) { P.head = [.3, .15, 0]; P.arms[1] = [-.6, .1, -.6]; } }
+  else if (t < LS[6]) { kneel(.1, .82, 0, 0); P.lean = .5;
+    if (t < 30.0) { const ph = Math.sin((t - 25.5) * 4); P.arms = [[-1.2 + ph * .2, .0, -.25], [-1.2 - ph * .2, .0, -.25]]; R0.position.x = .1 + Math.sin((t - 25.5) * .8) * .4; }
+    else { P.lean = .3; P.arms = [[-.7, .1, -.7], [-1.1, .0, -.3]]; P.head = [0, .2, 0]; } }
+  else if (t < LS[7]) { sitPack(); P.arms = [[-.9, -.2, -1.4], [-.9, -.2, -1.4]]; if (t > 35.6) { const k = smooth(36.6, 37.1, t); P.head = [0, .1 + .35 * k, 0]; P.lean = .25 * k; P.arms = [[-.2, .15, -.3], [-.2, .15, -.3]]; } }
+  else if (t < LS[8]) { kneel(1.55, .4, 1.0, 0); P.lean = .35;
+    if (between(t, 38.3, 39.6)) { const k = Math.sin(clamp((t - 38.3) / 1.3) * Math.PI); P.arms = [[-1.2, -.1, -.4 - .3 * k], [-1.3, .1, -.3]]; }
+    if (between(t, 40.2, 41.4)) { const k = Math.sin(clamp((t - 40.2) / 1.2) * Math.PI); P.arms = [[-1.6 * k - .6, .1, -.3], [-1.6 * k - .6, .1, -.3]]; P.lean = .2; }
+    if (t > 41.9) { sitPack(); P.head = [0, .3, 0]; } }
+  else if (t < LS[9]) { sitPack(); P.arms = [[-1.25, .05, -.9], [-1.25, .05, -.9]]; P.head = [0, .1, 0]; P.blink = (t % 2.6) < 1.0; }
+  else if (t < LS[10]) { sitPack(); P.arms = [[-1.25, .05, -.9], [-1.25, .05, -.9]];
+    if (t > 48.0) { const k = smooth(48.0, 48.3, t); P.arms = [[-2.6 * k - .4, .6, -.4], [-2.6 * k - .4, .6, -.4]]; P.lean = -.25 * k; P.head = [0, -.2 * k, 0]; } }
+  else if (t < LS[11]) { R0.position.set(.2, 0, .95); face(R0, 0, 0); P.arms = [[-.3, .2, -.4], [-.3, .2, -.4]];
+    if (between(t, 50.2, 51.4)) { const ph = Math.abs(Math.sin((t - 50.2) * 9)); P.arms = [[-2.4 + ph * 1.2, .2, -.4], [-.4, .2, -.6]]; P.lean = .15; }
+    if (between(t, 51.8, 52.7)) { const k = Math.sin(clamp((t - 51.8) / .9) * Math.PI); P.arms = [[-1.5 * k - .5, .2, -.5], [-1.5 * k - .5, .2, -.5]]; P.lean = .3 * k; } }
+  else if (t < LS[14]) { sitPack(); P.arms = [[-1.25, .05, -.9], [-1.25, .05, -.9]];
+    if (between(t, 55.8, 58.3)) { const k = smooth(55.8, 56.2, t); P.head = [Math.sin(t * 9) * .25 * k, .3 * k, 0]; P.arms = [[-1.25, .05, -.9], [-2.0 * k, .3, -1.6 + Math.sin(t * 14) * .5 * k]]; P.blink = k > .5 && (t % .6) < .35; P.twist = Math.sin(t * 20) * .04 * k; }
+    if (t >= LS[13]) { shiver = .7; P.arms = [[-.6, -.45, -2.1], [-.6, -.45, -2.1]]; P.twist = Math.sin(t * 40) * .04; P.head = [-.35 + Math.sin(t * 1.5) * .15, -.05, 0]; } }
+  else if (t < LS[15]) { if (t < 68.6) { R0.position.set(-.1, 0, WALLZ - .55); face(R0, 0, 4); P.arms = [[-1.6, .2, -.5], [-1.6, .2, -.5]]; const ph = Math.sin((t - 66) * 5); P.arms[0][0] += ph * .3; }
+    else { sitPack(); P.arms = [[-1.25, .05, -.9], [-1.25, .05, -.9]]; P.head = [0, .2, 0]; P.blink = (t % 2.4) < 1.1; } }
+  else if (t < LS[16]) { if (t < 73.6) { kneel(.6, LIEZ + .35, 0, LIEZ); P.lean = .6; const ph = Math.sin((t - 72) * 5); P.arms = [[-1.3 + ph * .2, .1, -.3], [-1.3 - ph * .2, .1, -.3]]; }
+    else { R0.position.set(.2, -.38, LIEZ + .05); face(R0, .1, 0); P.sit = 1; P.arms = [[-1.25, .05, -.9], [-1.25, .05, -.9]]; P.head = [0, .1, 0]; } }
+  else if (t < LS[17]) { R0.position.set(.2, -.38, LIEZ + .05); face(R0, .1, 0); P.sit = 1; P.arms = [[-1.25, .05, -.9], [-1.25, .05, -.9]];
+    if (t > 76.9) { const k = smooth(76.9, 77.1, t); const sw = Math.sin(t * 16); P.arms = [[-.6, -.3, -2.0], [-1.0 + sw * .5 * k, -.5, -1.8]]; P.head = [.2, .45 * k, 0]; P.lean = -.1 * k; } }
+  else if (t < 81.04) { R0.position.set(.2, -.38, LIEZ + .05); face(R0, .1, 0); P.sit = 1; P.arms = [[-.75, .12, -.75], [-.75, .12, -.75]];
+    if (t > 79.6) { const k = smooth(79.6, 80.1, t); P.arms[1] = [lerp(-.75, -1.45, k), .05, lerp(-.75, 0, k)]; P.lean = .15 * k; P.head = [0, .2, 0]; } }
+  else if (t < LS[20]) { lie(.95, LIEZ); P.blink = t > 81.9; P.head = [-.3, -.15, 0];
+    if (t > 89.1) { P.head = [-.35, -.1, 0]; } }
+  else if (t < LS[21]) { const k = smooth(91.8, 92.3, t); if (k < .5) { lie(.95, LIEZ); P.blink = t < 92.0; } else { R0.position.set(.15, -.4, LIEZ); face(R0, .15, 0); P.sit = 1; P.lean = .1; P.arms = [[-.4, .15, -.5], [-.4, .15, -.5]]; P.head = [0, .1, 0];
+      if (t > 92.9) { const s2 = smooth(92.9, 93.3, t); P.head = [.25 * s2, .55 * s2, 0]; P.lean = .35 * s2; }
+      if (t > 94.0) { const s3 = smooth(94.0, 94.3, t); P.arms = [[-2.5 * s3 - .4, .5, -.6], [-2.5 * s3 - .4, .5, -.6]]; P.head = [0, -.1, 0]; P.lean = -.15; } } }
+  else { R0.position.set(.25, 0, LIEZ + .1); face(R0, 3.6, .8); P.arms = [[-.2, .15, -.25], [-.2, .15, -.25]]; P.head = [0, 0, 0];
+    if (t > 95.6) { const w = Math.sin((t - 95.6) * 9); P.arms[1] = [-2.8, .3 + w * .25, -.4]; }
+    P.legs1 = smooth(95.3, 95.8, t); }
+  pose(MK, P);
+  if (P.legs1) { MK.legs[0].hp.rotation.x = -.9 * P.legs1; MK.legs[0].kn.rotation.x = 1.2 * P.legs1; R0.rotation.z = Math.sin(t * 5) * .04; }
+  MK.root.updateMatrixWorld(true);
+  // match & thrown sticks
+  if (between(t, 23.1, 24.5)) { matchG.visible = true; MK.arms[1].el.add(matchG); matchG.position.set(0, -.36, .05); matchG.rotation.set(-1.2, 0, 0);
+    const mk = smooth(23.15, 23.3, t) * (1 - smooth(24.35, 24.5, t)); matchFlame.visible = mk > 0; matchFlame.scale.set(.1 * mk * fl(t, 3), .2 * mk * fl(t, 4), 1); matchG.userData.light.intensity = 2.5 * mk; }
+  for (const tt of [15.4, 16.95]) if (between(t, tt, tt + .5)) { stick2.visible = true; const u = clamp((t - tt) / .5); const h0 = toLocal(hand(MK, 1)); stick2.position.copy(h0.lerp(V(0, .3, 0), u)).add(V(0, Math.sin(u * Math.PI) * .3, 0)); stick2.rotation.set(u * 5, 0, Math.PI / 2); }
+  // boot burn
+  { const on = t >= 88.0; burnt.leg.boot.material = on ? burnt.mat : burnt.orig[0]; burnt.leg.sole.material = on ? burnt.mat : burnt.orig[1]; burnt.sock.visible = t >= 91.9; burnt.mat.emissiveIntensity = on ? .4 + .25 * Math.sin(t * 6) : 0; }
+
+  // lantern: in hand while lost, then on the ground by the backpack
+  lantern.visible = t >= LS[1];
+  if (t < LS[2]) { lantern.position.copy(toLocal(hand(MK, 1))).add(V(0, -.3, 0)); } else lantern.position.set(-.5, 0, 1.75);
+  lanternLight.intensity = (t < LS[2] ? 4 : 5 * (1 - smooth(87.3, 89.5, t) * .9)) * (1 + .04 * Math.sin(t * 17));
+  // ---------- effects ----------
+  puffs.reset();
+  const L = (x, y, z) => camp.localToWorld(V(x, y, z));
+  const wdir = t < 53.9 ? V(0, 0, -1) : V(0, 0, 1); // world wind direction
+  const wcurr = t < 53.9 ? .4 : t < 54.6 ? lerp(.4, 1.6, (t - 53.9) / .7) : 1.6;
+  // smoke
+  if (logsOn && (fireK > .05 || between(t, 36.2, 42.6))) { const smk = between(t, 33.5, 42.6) ? 1.0 : between(t, 54.4, 58.4) ? 1.8 : .6; const n = t >= 83.3 ? 7 : between(t, 54.4, 58.4) ? 18 : 12;
+    for (let k = 0; k < 3; k++) puffs.emit(L(-.8 + k * .8, 2 * LR + .3, 0), wdir.clone().multiplyScalar(wcurr * 1.4).add(V(0, between(t, 54.4, 58.4) ? .45 : 1.5, 0)), t, n, 2.2, between(t, 54.4, 58.4) ? .26 : .18, .5, 1 + k, .32 * smk, t >= 87.3 ? 0x9a9aa8 : between(t, 54.4, 58.4) ? 0x9a9ca6 : 0x5a5d68, 3.2); }
+  if (sf.g.visible && (sfk > .05 || between(t, 5.6, 7.6))) puffs.emit(L(0, .45, 0), V(0, 1.4, -.2), t, 10, 2.0, .14, .4, 5, .3, 0x5a5d68, 3);
+  if (between(t, 24.4, 25.4)) puffs.emit(L(1.21, .38, .02), V(.05, .5, 0), t, 4, .9, .03, .05, 6, .5, 0x888890, 2);
+  // log drops / stake hammering / log roll
+  if (between(t, 19.3, 20.4)) puffs.burst(L(0, .1, 0), t, 19.32, 24, 1.0, .25, 1.4, 7, .8, 0xf2f6ff, .3);
+  if (between(t, 21.1, 22.2)) puffs.burst(L(0, .45, 0), t, 21.12, 16, .9, .2, 1.0, 8, .6, 0xf2f6ff, .3);
+  if (between(t, 48.6, 49.6)) puffs.burst(L(0, .1, -.62), t, 48.65, 18, .9, .2, 1.1, 9, .7, 0xf2f6ff, .3);
+  stakes.forEach((st, i) => { const t0 = 50.3 + i * .22 + .35; if (between(t, t0, t0 + .7)) puffs.burst(L(st.position.x, .05, st.position.z), t, t0, 8, .7, .12, .6, 10 + i, .6, 0xf2f6ff, .3); });
+  // air into the gap (dust motes) when the wedges open it
+  if (between(t, 33.2, 36.8)) puffs.emit(L(0, 2 * LR + .02, 0), V(0, .25, 0), t, 6, 1.0, .05, .3, 14, .35, 0x777780, 2);
+  // spark burns on the jacket
+  if (between(t, 77.3, 78.6)) puffs.emit(MK.torso.localToWorld(V(.1, .3, .3)), V(0, .5, 0), t, 5, .8, .04, .08, 15, .5, 0x777777, 2);
+  // boot smoke
+  if (t >= 89.0) puffs.emit(MK.legs[0].kn.localToWorld(V(0, -.35, .1)), V(.05, .55, 0), t, 6, 1.4, .05, .12, 16, t >= 93 ? .55 : .3, 0x6a6a70, 2.6);
+  // breath fog in the cold (hook end, walk, before reflector)
+  const cold = between(t, 6.0, 12.06) || between(t, 63.2, 66.2) ? 1 : between(t, 12.06, 66.2) ? .5 : .25;
+  if (!(t < 6.0) && R0.rotation.order === 'XYZ') { const hd = MK.head.localToWorld(V(0, -.15, .4)), fw = MK.head.localToWorld(V(0, -.2, .9)).sub(hd); if ((t % 3.0) < 1.1) puffs.emit(hd, fw.multiplyScalar(.6).add(V(0, .15, 0)), t, 4, .9, .05, .1, 17, .45 * cold); }
+
+  // flows & arrows
+  flows.airL.update(t, between(t, 42.0, 43.8) ? smooth(42.0, 42.3, t) : 0, .6);
+  flows.airR.update(t, between(t, 42.0, 43.8) ? smooth(42.0, 42.3, t) : 0, .6);
+  flows.airE.update(t, 0, .6);
+  flows.heatAway.forEach(f => f.update(t, between(t, 63.3, 65.9) ? smooth(63.3, 63.6, t) : 0, .5));
+  flows.heatTo.forEach(f => f.update(t, between(t, 69.0, 71.8) ? smooth(69.0, 69.3, t) : 0, .55));
+  flows.heatBack.forEach(f => f.update(t, between(t, 69.0, 71.8) ? smooth(69.4, 69.7, t) : 0, .55));
+  flows.cold.forEach(f => f.update(t, between(t, 72.0, 73.4) ? smooth(72.0, 72.2, t) * (1 - smooth(73.0, 73.4, t)) : 0, .7));
+  arrows.wind.forEach((a, k) => { const on = between(t, 54.0, 57.6) ? smooth(54.0, 54.3, t) * (1 - smooth(57.3, 57.6, t)) : between(t, 58.2, 62.9) ? smooth(58.2, 58.5, t) * (1 - smooth(62.6, 62.9, t)) : 0;
+    const u = ((t * .6 + k * .37) % 1); const top = t >= 58; const x = top ? (k % 3 - 1) * 1.2 + (k > 2 ? .6 : 0) : (k % 3 - 1) * .7, y = top ? .3 : 1.2 + (k > 2 ? .4 : 0);
+    a.position.set(x, y, -2.6 + u * 4.2); a.quaternion.setFromUnitVectors(V(0, 1, 0), V(0, 0, 1)); a.scale.setScalar(top ? 1.8 : 1); arrowOpacity(a, on * Math.sin(u * Math.PI)); });
+
+  // ---------- environment ----------
+  const night = new THREE.Color(0x46557f), dawnC = new THREE.Color(0xd8b8b8);
+  scene.fog.color.copy(night).lerp(dawnC, dawn); scene.fog.near = lerp(7, 20, dawn); scene.fog.far = lerp(42, 110, dawn);
+  if (between(t, LS[1], LS[2])) { scene.fog.near = 5; scene.fog.far = 30; }
+  skyDraw(dawn);
+  hemi.color.set(0x8aa0dc).lerp(new THREE.Color(0xc9d4ff), dawn); hemi.groundColor.set(0x3a4058).lerp(new THREE.Color(0x6a6a7a), dawn); hemi.intensity = lerp(1.0, 1.25, dawn);
+  moonL.color.set(0xa9bcff).lerp(new THREE.Color(0xffb07a), dawn); moonL.intensity = lerp(.75, 1.6, dawn);
+  scene.environmentIntensity = lerp(.25, .45, dawn);
+  const tl = t < 83.3 ? 0 : smooth(83.3, 87.3, t) * 4 + (t - 83.3) * .02; WD.stars.rotation.y = t * .002 + tl * .5; WD.stars.material.opacity = 1 - dawn; WD.moon.material.opacity = 1 - dawn * .9;
+
+  // ---------- camera ----------
+  camera.fov = sh.fov || 40; camera.updateProjectionMatrix();
+  const cp = sh.w ? sh.p.clone() : L(sh.p.x, sh.p.y, sh.p.z), cl = sh.w ? sh.l.clone() : L(sh.l.x, sh.l.y, sh.l.z);
+  const shk = shake(t, 19.32, .05, .4).add(shake(t, 21.12, .04, .4)).add(shake(t, 48.65, .04, .4));
+  camera.position.copy(cp).add(shk); camera.up.set(0, 1, 0); if (sh.w) camera.up.set(0, 0, -1); camera.lookAt(cl);
+  moonL.position.set(cl.x - 9 + dawn * 20, lerp(14, 6, dawn), cl.z - 10); moonL.target.position.copy(cl);
+  snow.update(t, camera.position, .4); snow.pts.material.opacity = .7 * (1 - dawn * .9); snow.pts.material.size = .05;
+
+  if (window.NORENDER) return '';
+  bokeh.uniforms.focus.value = camera.position.distanceTo(cl); bokeh.uniforms.aperture.value = sh.ap ?? .0035; renderer.setRenderTarget(null); composer.render();
+  // ---------- 2D overlay ----------
+  { const gl = renderer.getContext(); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, PIX); const row = W * 4;
+    for (let y = 0; y < H; y++) IMG.data.set(PIX.subarray((H - 1 - y) * row, (H - y) * row), y * row); rawCtx.putImageData(IMG, 0, 0); }
+  ctx.filter = 'saturate(1.08) contrast(1.04)'; ctx.drawImage(raw, 0, 0); ctx.filter = 'none';
+  if (shiver > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, H * .7); g.addColorStop(0, 'rgba(120,170,255,0)'); g.addColorStop(1, `rgba(170,210,255,${.35 * shiver})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  if (between(t, 83.3, 87.4)) { const k = Math.sin(clamp((t - 83.3) / 4.1) * Math.PI); ctx.fillStyle = `rgba(0,0,10,${.18 * k})`; ctx.fillRect(0, 0, W, H); }
+  ctx.fillStyle = VIG; ctx.fillRect(0, 0, W, H);
+  const CARDS = [
+    { kind: 'nodya', title: 'Нодья', legend: ['два бревна друг на друге', 'горят по всей длине'], t0: 19.0, t1: 22.6 },
+    { kind: 'bark', title: 'Растопка', legend: ['берёста горит даже сырой', 'ветки зажгут бревно'], t0: 27.4, t1: 32.8 },
+    { kind: 'noair', title: 'Нет воздуха', legend: ['щель слишком узкая', 'огонь задыхается'], t0: 34.6, t1: 37.7 },
+    { kind: 'air', title: 'Клинья', legend: ['держат щель открытой', 'воздух питает огонь'], t0: 40.4, t1: 43.7 },
+    { kind: 'length', title: 'Нодья и костёр', legend: ['тлеет всю ночь', 'куча — 30 минут'], t0: 44.4, t1: 47.3 },
+    { kind: 'stakes', title: 'Колышки', legend: ['держат верхнее бревно', 'не дают скатиться'], t0: 50.8, t1: 53.7 },
+    { kind: 'wind', title: 'Вдоль ветра', legend: ['ветер дует вдоль', 'дым уходит в сторону'], t0: 59.8, t1: 63.1 },
+    { kind: 'mirror', title: 'Экран из лапника', legend: ['тепло от огня', 'отражается обратно'], t0: 69.0, t1: 71.8 },
+    { kind: 'bed', title: 'Подстилка', legend: ['снег забирает тепло', 'ветки держат воздух'], t0: 72.4, t1: 75.6 },
+    { kind: 'dist', title: 'Безопасное место', legend: ['искры не долетают', 'тепло доходит'], t0: 80.0, t1: 83.2 },
+    { kind: 'burn', title: 'До самого утра', legend: ['брёвна тлеют медленно', 'тепло 6–8 часов'], t0: 83.8, t1: 87.2 },
+  ];
+  if (!window.NOUI) { CARDS.forEach(c => drawCard(ctx, c, t)); drawSubs(ctx, chunks, t); }
+  if (t > END - .5) { ctx.fillStyle = `rgba(0,0,0,${clamp((t - (END - .5)) / .5)})`; ctx.fillRect(0, 0, W, H); }
+  return out.toDataURL('image/jpeg', .92);
+};
+window.END = END; window.DBG = () => ({ scene, MK, renderer, camera, V, camp, logs, bokeh, bloom, composer });
+</script></body></html>
