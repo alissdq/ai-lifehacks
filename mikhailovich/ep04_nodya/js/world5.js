@@ -5,28 +5,36 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, M, mesh, box, cyl, sph, canvasTex, rnd } from './util.js';
 
 const C = (h) => new THREE.Color(h);
-// one spruce variant as a single merged, vertex-coloured geometry (height ~ 1 per unit scale * 9)
+// needle frond texture (alpha): central twig, dense needles, tapered tip
+const needleTex = canvasTex(256, 128, (g, w, h) => {
+  g.clearRect(0, 0, w, h); g.strokeStyle = '#3a2a1c'; g.lineWidth = 3; g.beginPath(); g.moveTo(2, 64); g.lineTo(250, 64); g.stroke();
+  for (let i = 0; i < 900; i++) { const u = rnd(i), x = 4 + u * 246, spread = (1 - u * .75) * 58, s = rnd(i + 1) > .5 ? 1 : -1, len = spread * (.45 + rnd(i + 2) * .6);
+    const col = ['#173a26', '#1f4a30', '#2a5c3a', '#123020', '#2f6640'][i % 5]; g.strokeStyle = col; g.lineWidth = 1.6 + rnd(i + 3) * 1.4;
+    g.beginPath(); g.moveTo(x, 64); g.lineTo(x + len * .55, 64 + s * len); g.stroke(); }
+}); 
+// one spruce variant: dark inner core + drooping needle-card branches + separate snow clumps
 function spruceGeo(seed) {
-  const parts = [], green = [C(0x1d3a2a), C(0x24452f), C(0x173222)], snowC = C(0xe9eef8), trunkC = C(0x3b2a20);
-  const trunk = new THREE.CylinderGeometry(.09, .2, 2.0, 7).translate(0, 1.0, 0); paint(trunk, () => trunkC); parts.push(trunk);
-  const tiers = 9 + (rnd(seed) * 3 | 0);
+  const core = [], br = [], sn = [];
+  const trunk = new THREE.CylinderGeometry(.07, .17, 8.6, 7).translate(0, 4.3, 0); paint(trunk, () => C(0x3b2a20)); core.push(trunk);
+  const tiers = 13 + (rnd(seed) * 3 | 0);
   for (let i = 0; i < tiers; i++) {
-    const u = i / (tiers - 1), r = 2.05 * (1 - u * .9) + .12, y = 1.0 + u * 7.4, hgt = .95 + (1 - u) * .5, seg = 30;
-    const g = new THREE.ConeGeometry(r, hgt, seg, 5, true); const p = g.attributes.position;
-    for (let k = 0; k < p.count; k++) {
-      let x = p.getX(k), yy = p.getY(k), z = p.getZ(k); const a = Math.atan2(z, x), rr = Math.hypot(x, z) / r;
-      const jag = 1 + .22 * Math.sin(a * 9 + seed + i) * rnd(seed * 3 + i) + .12 * Math.sin(a * 23 + i * 2);
-      x *= jag; z *= jag; yy -= rr * rr * .35 * (1 - u * .5);                 // droop at the tips
-      p.setXYZ(k, x, yy, z);
+    const u = i / (tiers - 1), y = .9 + u * 7.6, L = 2.1 * (1 - u * .88) + .25, nB = Math.max(4, Math.round(9 - u * 4));
+    const inner = new THREE.ConeGeometry(L * .55, .9, 10, 1, true).translate(0, y - .05, 0); paint(inner, () => C(0x0d2016)); core.push(inner);
+    for (let b = 0; b < nB; b++) {
+      const a = b / nB * 6.28 + rnd(seed * 7 + i * 13 + b) * .7 + i * .9, len = L * (.8 + rnd(seed + i * 5 + b) * .4), wid = .55 + (1 - u) * .45;
+      const g = new THREE.PlaneGeometry(len, wid, 6, 1); const p = g.attributes.position;
+      for (let k = 0; k < p.count; k++) { const x = p.getX(k) + len / 2, t = x / len; p.setXYZ(k, x, -t * t * len * .38 - t * .08, p.getY(k) * (1 - t * .3)); }   // droop
+      g.rotateX(-.12); g.rotateY(-a); g.translate(0, y, 0); g.computeVertexNormals(); br.push(g);
+      // snow clumps along the top of the branch
+      const r0 = rnd(i * 3 + b + seed), nS = r0 < .3 ? 0 : r0 < .75 ? 1 : 2;
+      for (let c = 0; c < nS; c++) { const t = .3 + c * .35 + rnd(c + b + i) * .15, x = t * len, sz = (.12 + rnd(i + b * 3 + c) * .14) * (1 - t * .45) * (1 - u * .35);
+        const cl = new THREE.SphereGeometry(1, 7, 5); cl.scale(sz * (2.2 + rnd(c + i * 7) * 1.4), sz * (.4 + rnd(b + c) * .25), sz * (.9 + rnd(c * 5 + b) * .5)); cl.translate(x, -t * t * len * .38 - t * .08 + sz * .35, 0); cl.rotateY(-a); cl.translate(0, y, 0); paint(cl, () => C(0xeef2fa).multiplyScalar(.92 + rnd(c * 9 + b) * .08)); sn.push(cl); }
     }
-    g.computeVertexNormals(); g.rotateY(rnd(seed + i * 7) * 6.28); g.translate(0, y, 0);
-    // under-side (darker, closes the cone visually)
-    const ug = new THREE.CircleGeometry(r * .92, seg).rotateX(Math.PI / 2).translate(0, y - hgt / 2 - .05, 0);
-    paint(g, (pos, nrm, k) => { const top = nrm.y > .45 && rnd(k * 7 + i) > .28 && (pos.y - (y - hgt / 2)) > hgt * (.1 + rnd(k + i) * .35); const gc = green[(k + i) % 3].clone().multiplyScalar(.7 + rnd(k * 3 + seed) * .55); return top ? snowC.clone().multiplyScalar(.9 + rnd(k) * .1) : gc; });
-    paint(ug, () => C(0x10221a)); parts.push(g, ug);
   }
-  const cap = new THREE.ConeGeometry(.16, .9, 8).translate(0, 8.75, 0); paint(cap, (p, n) => n.y > .3 ? snowC : green[0]); parts.push(cap);
-  const m = mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g)); m.computeBoundingSphere(); return m;
+  const top = new THREE.ConeGeometry(.12, 1.0, 7).translate(0, 8.9, 0); paint(top, () => C(0x173322)); core.push(top);
+  const ni = g => g.index ? g.toNonIndexed() : g;
+  const cm = mergeGeometries(core.map(ni)), bm = mergeGeometries(br.map(ni)), sm = mergeGeometries(sn.map(ni));
+  [cm, bm, sm].forEach(g => g.computeBoundingSphere()); return { cm, bm, sm };
 }
 function paint(g, f) {
   const p = g.attributes.position, n = g.attributes.normal || (g.computeVertexNormals(), g.attributes.normal), c = new Float32Array(p.count * 3);
@@ -46,7 +54,7 @@ export function buildWorld5(scene) {
   // soft snow drifts
   for (let i = 0; i < 40; i++) { const a = rnd(i + 70) * 6.28, r = 3.4 + rnd(i + 71) * 12; const d = mesh(sph(1, 16), snowCap, Math.cos(a) * r, -.12, Math.sin(a) * r, scene); d.scale.set(.6 + rnd(i) * 1.4, .2 + rnd(i + 1) * .3, .5 + rnd(i + 2) * .9); d.rotation.y = rnd(i + 5) * 3; }
   // ---------- spruces (instanced, 5 variants) ----------
-  const treeM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: false });
+  const coreM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), needleM = new THREE.MeshStandardMaterial({ map: needleTex, alphaTest: .45, side: THREE.DoubleSide, roughness: .95, color: 0xb8c8bc }), snowClM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
   const spots = [];
   const keep = (x, z) => Math.hypot(x, z) > 4.6 && !(Math.abs(z + 11) < 2.0 && x > -24 && x < -10);
   for (let i = 0; i < 420; i++) { const a = rnd(i + 200) * 6.28, r = 5 + Math.pow(rnd(i + 300), .8) * 60; const x = Math.cos(a) * r, z = Math.sin(a) * r; if (keep(x, z)) spots.push([x, z, .55 + rnd(i + 400) * .55, i]); }
@@ -55,10 +63,11 @@ export function buildWorld5(scene) {
   W.trees = spots;
   const NV = 5, geos = [...Array(NV)].map((_, v) => spruceGeo(v * 13 + 3));
   for (let v = 0; v < NV; v++) {
-    const mine = spots.filter(s => s[3] % NV === v); const im = new THREE.InstancedMesh(geos[v], treeM, mine.length); im.castShadow = true; im.receiveShadow = true;
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
-    mine.forEach((s, k) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd(s[3] + 7) * 6.28); m4.compose(new THREE.Vector3(s[0], 0, s[1]), q, new THREE.Vector3(s[2], s[2] * (.9 + rnd(s[3] + 9) * .25), s[2])); im.setMatrixAt(k, m4); });
-    scene.add(im);
+    const mine = spots.filter(s => s[3] % NV === v), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    for (const [geo, mat] of [[geos[v].cm, coreM], [geos[v].bm, needleM], [geos[v].sm, snowClM]]) {
+      const im = new THREE.InstancedMesh(geo, mat, mine.length); im.castShadow = true; im.receiveShadow = true;
+      mine.forEach((s, k) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd(s[3] + 7) * 6.28); m4.compose(new THREE.Vector3(s[0], 0, s[1]), q, new THREE.Vector3(s[2], s[2] * (.9 + rnd(s[3] + 9) * .25), s[2])); im.setMatrixAt(k, m4); });
+      scene.add(im); }
   }
   // ---------- clutter near the camp ----------
   const grassM = M(0x5a4a34, { roughness: 1 }), stickM = M(0x4a3526, { roughness: 1 }), coneM = M(0x6a4428, { roughness: .9 }), rockM = M(0x6d6f76, { roughness: .85 });

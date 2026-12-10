@@ -14,7 +14,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeMikh, pose, blinkAt } from './js/mikh2.js';
 import { Puffs, Snow, makeArrow, arrowOpacity, makeFlow } from './js/fx.js';
-import { UI_W, UI_H, buildChunks, drawSubs, drawCard } from './js/ui.js';
+import { UI_W, UI_H, buildChunks, drawSubs, drawTag, drawDim, drawStamp } from './js/ui2.js';
 
 const W = UI_W, H = UI_H;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -44,6 +44,20 @@ function face(root, x, z) { root.rotation.y = Math.atan2(x - root.position.x, z 
 // ---------------- textures ----------------
 const flameTex = canvasTex(64, 128, (g, w, h) => { const gr = g.createRadialGradient(32, 92, 2, 32, 80, 60); gr.addColorStop(0, 'rgba(255,250,210,1)'); gr.addColorStop(.25, 'rgba(255,200,80,.95)'); gr.addColorStop(.55, 'rgba(255,110,20,.6)'); gr.addColorStop(1, 'rgba(200,40,0,0)');
   g.fillStyle = gr; g.beginPath(); g.moveTo(32, 2); g.bezierCurveTo(44, 40, 62, 70, 56, 96); g.bezierCurveTo(50, 124, 14, 124, 8, 96); g.bezierCurveTo(2, 70, 20, 40, 32, 2); g.fill(); });
+const flameTexs = [0, 1, 2, 3, 4, 5].map(v => canvasTex(128, 192, (g, w, h) => {
+  const path = (sc) => { g.beginPath(); const cx = 64, by = 186; g.moveTo(cx, by);
+    for (let k = 0; k <= 24; k++) { const u = k / 24, a = u * Math.PI, wob = 1 + .18 * Math.sin(u * 9 + v * 2.1) + .1 * Math.sin(u * 17 + v);
+      const r = Math.sin(a) * 52 * sc * wob * (1 - u * .15), yy = by - u * 176 * sc * (1 + .06 * Math.sin(v + u * 5)); g.lineTo(cx - r * (1 - u * .9), yy); }
+    for (let k = 24; k >= 0; k--) { const u = k / 24, a = u * Math.PI, wob = 1 + .16 * Math.cos(u * 8 + v * 1.7) + .1 * Math.sin(u * 15 + v * 2);
+      const r = Math.sin(a) * 50 * sc * wob * (1 - u * .15), yy = by - u * 170 * sc * (1 + .05 * Math.cos(v + u * 4)); g.lineTo(cx + r * (1 - u * .9) + Math.sin(u * 6 + v) * 6 * u, yy); } g.closePath(); };
+  g.filter = 'blur(5px)'; g.fillStyle = 'rgba(255,90,15,.85)'; path(1); g.fill();
+  g.filter = 'blur(4px)'; g.fillStyle = 'rgba(255,165,40,.95)'; path(.78); g.fill();
+  g.filter = 'blur(5px)'; g.fillStyle = 'rgba(255,232,160,1)'; path(.52); g.fill();
+  g.filter = 'blur(6px)'; g.fillStyle = 'rgba(255,252,235,1)'; path(.3); g.fill(); g.filter = 'none';
+  const id = g.getImageData(0, 0, w, h), d = id.data; for (let i = 0; i < d.length; i += 4) { const a = d[i + 3]; if (a < 90) { const k = a / 90; d[i] = 255; d[i + 1] = 95 + 70 * k; d[i + 2] = 20 + 20 * k; } } g.putImageData(id, 0, 0); }));
+const meltTex = canvasTex(256, 128, (g, w, h) => { g.clearRect(0, 0, w, h); const gr = g.createRadialGradient(128, 64, 10, 128, 64, 64); gr.addColorStop(0, 'rgba(38,24,16,1)'); gr.addColorStop(.6, 'rgba(58,38,26,.95)'); gr.addColorStop(.85, 'rgba(90,70,60,.5)'); gr.addColorStop(1, 'rgba(120,110,110,0)');
+  g.save(); g.scale(1, .5); g.translate(0, 64); g.fillStyle = gr; g.beginPath(); g.arc(128, 64, 126, 0, 7); g.fill(); g.restore();
+  for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${10 + rnd(i) * 40 | 0},${8 + rnd(i) * 25 | 0},6,.5)`; const a = rnd(i + 1) * 6.28, r = rnd(i + 2) * .85; g.fillRect(128 + Math.cos(a) * r * 120, 64 + Math.sin(a) * r * 58, 2 + rnd(i + 3) * 3, 2); } });
 const glowTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,220,150,1)'); gr.addColorStop(.25, 'rgba(255,150,50,.55)'); gr.addColorStop(1, 'rgba(255,100,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
 const sparkTex = canvasTex(16, 16, (g) => { const gr = g.createRadialGradient(8, 8, 0, 8, 8, 8); gr.addColorStop(0, 'rgba(255,240,180,1)'); gr.addColorStop(.4, 'rgba(255,160,40,.8)'); gr.addColorStop(1, 'rgba(255,90,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 16); });
 const emberTex = canvasTex(256, 32, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
@@ -76,12 +90,14 @@ function buildCamp() {
   const ringM = new THREE.MeshStandardMaterial({ map: ringTex, roughness: .9 });
   for (let i = 0; i < 2; i++) {
     const bm = pbr('bark_brown_02', 1.5, 3, { color: 0x9a8270 }); const et = emberTex.clone(); et.needsUpdate = true; if (i) et.offset.x = .5;
-    bm.emissiveMap = et; bm.emissive = new THREE.Color(0xff6a1a); bm.emissiveIntensity = 0; logMats.push(bm);
+    bm.emissive = new THREE.Color(0xff5a12); bm.emissiveIntensity = 0; logMats.push(bm);
     const g = new THREE.CylinderGeometry(LR, LR * (i ? .96 : 1.04), LL, 22, 1); const m = new THREE.Mesh(g, [bm, ringM, ringM]); m.rotation.z = Math.PI / 2; m.castShadow = m.receiveShadow = true;
     const piv = new THREE.Group(); piv.add(m); camp.add(piv); logs.push(piv);
   }
   // ash + coal bed under the nodya
-  const ash = mesh(new THREE.CircleGeometry(1, 24), M(0x14110e, { roughness: 1 }), 0, .01, 0, camp, false); ash.rotation.x = -Math.PI / 2; ash.scale.set(1.45, .42, 1); camp.userData.ash = ash;
+  const ash = mesh(new THREE.PlaneGeometry(3.6, 1.8), new THREE.MeshStandardMaterial({ map: meltTex, transparent: true, depthWrite: false, roughness: .35 }), 0, .012, 0, camp, false); ash.rotation.x = -Math.PI / 2; camp.userData.ash = ash;
+  const shardM = M(0xf4f7fd, { roughness: .4, flatShading: true });
+  for (let i = 0; i < 26; i++) { const a = rnd(i + 3000) * 6.28, ex = Math.cos(a) * (1.55 + rnd(i + 3001) * .3), ez = Math.sin(a) * (.72 + rnd(i + 3002) * .2); const sh = mesh(new THREE.DodecahedronGeometry(.05 + rnd(i + 3003) * .06, 0), shardM, ex, .02, ez, ash.parent); sh.scale.y = .45; sh.rotation.set(rnd(i) * 3, rnd(i + 1) * 3, 0); sh.userData.shard = true; }
   // ---- wedges ----
   const wm = M(0xc8a070, { roughness: .8 });
   for (const s of [-1, 1]) { const sh = new THREE.Shape(); sh.moveTo(0, -.012); sh.lineTo(.42, -.05); sh.lineTo(.42, .05); sh.lineTo(0, .012); sh.lineTo(0, -.012);
@@ -90,8 +106,8 @@ function buildCamp() {
   const stM = pbr('bark_brown_02', .4, 1.2, { color: 0x8a7462 });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const st = mesh(new THREE.CylinderGeometry(.035, .03, .9, 8), stM, sx * .95, .35, sz * (LR + .06), camp); const tip = mesh(new THREE.ConeGeometry(.03, .1, 8), stM, 0, -.5, 0, st); tip.rotation.x = Math.PI; stakes.push(st); }
   // ---- flames along the gap ----
-  const fMat = () => new THREE.SpriteMaterial({ map: flameTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  for (let i = 0; i < 52; i++) { const r = i % 26; const s = new THREE.Sprite(fMat()); s.userData = { x: -1.14 + r / 25 * 2.28 + (rnd(i) - .5) * .05, z: i < 26 ? .11 : -.11, k: i, h: .65 + rnd(i + 30) * .7 }; camp.add(s); flames.push(s); }
+  const fMat = (k = 0) => new THREE.SpriteMaterial({ map: flameTexs[k % 6], transparent: true, depthWrite: false, fog: false });
+  for (let i = 0; i < 39; i++) { const row = i / 13 | 0, r = i % 13; const s = new THREE.Sprite(fMat(i)); s.userData = { x: -1.05 + r / 12 * 2.1 + (rnd(i) - .5) * .08, z: row === 0 ? LR + .03 : row === 1 ? -LR - .03 : 0, row, k: i, h: .6 + rnd(i + 30) * .75 }; camp.add(s); flames.push(s); }
   for (let i = 0; i < 6; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.userData.x = -1 + i * .4; camp.add(s); flameGlow.push(s); }
   fireLight = new THREE.PointLight(0xff8a35, 0, 10, 2); camp.add(fireLight);
   // sparks
@@ -107,7 +123,7 @@ function buildCamp() {
   sf.g = new THREE.Group(); camp.add(sf.g); sf.sticks = [];
   const skm = M(0x5a4030, { roughness: .9 });
   for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; const p = new THREE.Group(); p.rotation.y = a; sf.g.add(p); const s = mesh(cyl(.02, .028, .62, 6), skm, 0, .24, .13, p); s.rotation.x = -.45; sf.sticks.push(s); }
-  sf.flames = []; for (let i = 0; i < 9; i++) { const s = new THREE.Sprite(fMat()); s.userData.k = i; sf.g.add(s); sf.flames.push(s); }
+  sf.flames = []; for (let i = 0; i < 7; i++) { const s = new THREE.Sprite(fMat(i)); s.userData.k = i; sf.g.add(s); sf.flames.push(s); }
   sf.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sf.g.add(sf.glow);
   sf.ring = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; sf.ring.push(mesh(sph(.08, 8), M(0x6c6a68, { roughness: .9 }), Math.cos(a) * .34, .04, Math.sin(a) * .34, sf.g)); }
   // ---- match ----
@@ -158,6 +174,7 @@ function buildFx() {
 let inited = false;
 manager.onLoad = async () => {
   if (inited) return; inited = true;
+  { const ff = new FontFace('RC', 'url(fonts/rc800.woff2)', { weight: '800' }); await ff.load(); document.fonts.add(ff); }
   const words = await (await fetch('words.json')).json(); chunks = buildChunks(words);
   scene.environment = hdr; scene.environmentIntensity = .1;
   skyC = document.createElement('canvas'); skyC.width = 64; skyC.height = 512; skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace; scene.background = skyT; skyDraw(0);
@@ -197,46 +214,69 @@ function smallFire(t) {
 }
 
 // ---------------- shots (camp-local coordinates unless w:1) ----------------
+// live framing helpers (camp-local): F = 3/4 shot on Mikh's head; ang rotates around the facing direction
+let HEADL = V(0, 1, 0), FWD = V(0, 0, -1);
+function F(d, ang = .5, dy = 0, fov = 38, o = {}) {
+  return (t, t0) => { const f = o.dir ? o.dir.clone() : FWD.clone(); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
+    const c = Math.cos(ang), sn = Math.sin(ang), dir = V(f.x * c - f.z * sn, 0, f.x * sn + f.z * c);
+    const dd = 1.75 * d * (1 - Math.min(.1, (t - t0) * (o.push ?? .02))); const tgt = HEADL.clone().add(V(0, o.ly ?? -.05, 0));
+    if (o.lx) tgt.add(V(o.lx[0], o.lx[1], o.lx[2]));
+    return { p: tgt.clone().add(dir.multiplyScalar(dd)).add(V(0, dy, 0)), l: tgt, fov, ap: o.ap }; };
+}
+const S = (p, l, fov = 40, mv) => (t, t0) => { const k = t - t0; return { p: mv ? p.clone().add(mv.clone().multiplyScalar(k)) : p, l, fov }; };
 const SHOTS = [
-  [0, t => ({ p: V(-1.8 + t * .08, 2.4 - t * .1, -2.6 + t * .12), l: V(0, .3, .7), fov: 40 })],
-  [LS[0] + 4.2, t => ({ p: V(1.1, 1.0, 2.5 - (t - 4.2) * .05), l: V(0, .25, .4), fov: 40 })],
-  [6.18, t => ({ p: V(.7, .95, -1.0), l: V(.2, .6, 1.0), fov: 40 })],
-  [LS[1], t => { const x = -21.5 + (t - 8.1) * .9; return { p: V(-16.6 - (t - 8.1) * .2, 1.5, -11.6), l: V(Math.min(x, -19.6), 1.0, -11), fov: 42 }; }],
-  [10.3, t => ({ p: V(-16.4 + (t - 10.3) * .25, 2.4, -12.6), l: V(-19.6, 1.1, -11), fov: 44 })],
-  [LS[2], t => ({ p: V(-.9, 1.15, -1.7 + (t - 12.06) * .05), l: V(.1, .4, .6), fov: 40 })],
-  [15.3, t => ({ p: V(1.9, 1.3, -1.5), l: V(.1, .4, .5), fov: 42 })],
-  [LS[3], t => ({ p: V(2.4, 1.9, -2.6), l: V(.3, .45, .3), fov: 40 })],
-  [20.4, t => ({ p: V(-2.2, 1.6, -2.4 + (t - 20.4) * .08), l: V(.3, .7, .4), fov: 40 })],
-  [LS[4], t => ({ p: V(2.6, 1.0, -1.2), l: V(1.1, .5, .4), fov: 40 })],
-  [LS[5], t => ({ p: V(-1.6, 1.3, 1.8 - (t - 25.52) * .05), l: V(0, .4, .2), fov: 40 })],
-  [28.6, t => ({ p: V(-1.4, .9, 1.3), l: V(-.3, .42, 0), fov: 40 })],
-  [30.6, t => ({ p: V(2.7, 1.15, 2.0), l: V(-.2, .45, 0), fov: 40 })],
-  [LS[6], t => ({ p: V(2.6, .62, .08), l: V(0, .48, 0), fov: 40 })],
-  [35.6, t => ({ p: V(-.5, 1.25, -1.7), l: V(.3, .7, 1.3), fov: 40 })],
-  [LS[7], t => ({ p: V(2.5, .8, -.8), l: V(1.0, .45, .1), fov: 40 })],
-  [40.2, t => ({ p: V(-2.6, .58, .05), l: V(0, .5, 0), fov: 40 })],
-  [41.9, t => ({ p: V(2.2, 1.0, -.9), l: V(0, .42, 0), fov: 40 })],
-  [LS[8], t => ({ p: V(2.9 - (t - 43.84) * .12, 1.05, 1.7), l: V(-.3, .5, 0), fov: 40 })],
-  [LS[9], t => ({ p: V(3.0, 1.5, -2.6), l: V(0, .3, -.3), fov: 40 })],
-  [LS[10], t => ({ p: V(2.4, 1.5, -1.7), l: V(0, .45, .2), fov: 40 })],
-  [51.9, t => ({ p: V(1.8, 1.1, -1.5), l: V(0, .55, 0), fov: 40 })],
-  [LS[11], t => ({ p: V(4.0, 1.4, .9), l: V(0, .75, .8), fov: 44 })],
-  [56.0, t => ({ p: V(2.4, 1.15, .6), l: V(.3, .95, 1.4), fov: 40 })],
+  [0, S(V(.5, 1.05, -2.4), V(-.25, .3, .9), 40, V(0, -.02, .06))],
+  [3.0, S(V(-.15, 1.3, .45), V(-.6, .18, 1.15), 36, V(0, -.02, .01))],
+  [4.3, S(V(.95, .72, -1.25), V(0, .25, .3), 38)],
+  [5.5, S(V(-.2, 1.2, .5), V(-.6, .18, 1.15), 34)],
+  [6.18, F(1.35, .45, .05, 38, { ly: -.15 })],
+  [LS[1], F(2.3, .55, -.2, 40, { ly: -.35 })],
+  [10.3, F(1.25, -.5, .05, 36)],
+  [LS[2], F(1.8, .6, .1, 40, { ly: -.35 })],
+  [14.0, S(V(.9, .75, -1.3), V(0, .3, .3), 38)],
+  [15.3, F(1.0, 1.1, .05, 36)],
+  [16.6, S(V(-.5, .85, -2.3), V(.1, .65, .7), 40)],
+  [LS[3], S(V(2.7, 1.55, -2.3), V(.5, .65, .4), 42)],
+  [20.4, S(V(-2.2, .62, -1.6), V(.2, .42, .2), 40)],
+  [21.7, F(1.1, .6, .05, 36)],
+  [LS[4], S(V(2.4, .95, -1.1), V(1.15, .45, .2), 38)],
+  [24.4, F(.95, 1.0, .05, 34)],
+  [LS[5], S(V(.95, 1.3, -1.35), V(0, .42, .15), 40)],
+  [28.6, F(1.5, .7, .1, 40, { ly: -.3 })],
+  [30.6, S(V(2.9, .55, -.95), V(-.4, .42, 0), 34)],
+  [32.0, F(1.1, 1.15, .05, 36)],
+  [LS[6], S(V(1.4, .9, -1.5), V(0, .42, .1), 38)],
+  [35.6, F(1.05, .35, .02, 36)],
+  [LS[7], S(V(2.2, .95, -1.2), V(1.0, .42, 0), 38)],
+  [40.2, S(V(-2.3, .42, -.06), V(0, .42, 0), 32)],
+  [41.9, F(1.4, .5, .05, 40, { ly: -.25 })],
+  [LS[8], S(V(.45, .82, -1.95), V(.35, .85, 1.3), 42, V(0, 0, .06))],
+  [45.6, F(1.0, .4, .0, 36)],
+  [LS[9], S(V(2.6, 1.05, -1.7), V(0, .4, -.2), 40)],
+  [48.3, F(1.0, .3, .0, 36)],
+  [LS[10], F(2.2, .6, -.1, 40, { ly: -.5 })],
+  [51.0, S(V(1.9, .62, -1.15), V(.95, .35, -.2), 36)],
+  [52.6, F(1.2, .5, 0, 38)],
+  [LS[11], S(V(2.8, 1.3, .35), V(.3, 1.0, 1.2), 42)],
+  [55.9, F(.95, .45, .0, 34)],
   [LS[12], t => ({ p: V(.75, 7.8, .45), l: V(.75, 0, .45), fov: 40, w: 1 })],
-  [LS[13], t => ({ p: V(-2.6, 1.6, 4.2), l: V(0, 1.0, 1.4), fov: 42 })],
-  [LS[14], t => ({ p: V(4.4, 1.7, 1.3), l: V(0, .7, 1.2), fov: 44 })],
-  [68.9, t => ({ p: V(4.6, 1.1, 1.15), l: V(0, .65, 1.15), fov: 44 })],
-  [LS[15], t => ({ p: V(2.6, 1.7, .2), l: V(0, .2, 1.25), fov: 40 })],
-  [LS[16], t => ({ p: V(2.3, 1.1, -.2), l: V(.1, .6, 1.0), fov: 40 })],
-  [LS[17], t => ({ p: V(4.2, 1.3, .7), l: V(0, .45, .7), fov: 44 })],
-  [81.04, t => ({ p: V(2.4, 1.9, -.4), l: V(0, .3, 1.0), fov: 40 })],
-  [LS[18], t => ({ p: V(3.6, 3.0 + (t - 83.32) * .1, -2.2), l: V(0, .4, .8), fov: 40 })],
-  [LS[19], t => ({ p: V(-2.6, 1.7, -1.4), l: V(0, .5, 1.0), fov: 40 })],
-  [89.0, t => ({ p: V(.05, 1.35, LIEZ + .1), l: V(-.75, .25, LIEZ), fov: 40 })],
-  [LS[20], t => ({ p: V(2.2, 1.2, .5), l: V(.1, .5, 1.1), fov: 42 })],
-  [93.1, t => ({ p: V(.75, .32, .36), l: V(.2, .1, .84), fov: 40 })],
-  [94.0, t => ({ p: V(1.9, 1.0, -.2), l: V(.15, .6, .9), fov: 40 })],
-  [LS[21], t => ({ p: V(3.4 + (t - 95.28) * .25, 1.4 + (t - 95.28) * .3, .7), l: V(.3, 1.0, 1.1), fov: 40 })],
+  [60.6, F(1.5, .6, .1, 40, { ly: -.2 })],
+  [LS[13], S(V(-2.6, 1.6, 4.2), V(0, 1.0, 1.4), 42)],
+  [LS[14], S(V(1.9, 1.4, 1.15), V(-.1, 1.0, 2.0), 42)],
+  [68.9, S(V(2.9, 1.3, .2), V(0, .8, 1.5), 44)],
+  [LS[15], S(V(1.6, 1.05, .45), V(.15, .3, 1.3), 40)],
+  [73.8, F(1.3, .5, .05, 38, { ly: -.2 })],
+  [LS[16], F(1.25, .45, -.05, 38, { ly: -.3 })],
+  [77.2, F(.9, .35, .0, 34)],
+  [LS[17], S(V(2.9, 1.6, -.6), V(.3, .4, .8), 42)],
+  [81.04, S(V(1.7, 2.3, .35), V(.15, .2, 1.05), 40)],
+  [LS[18], S(V(3.4, 2.6, -2.0), V(0, .4, .8), 40, V(0, .08, 0))],
+  [LS[19], S(V(-2.2, 1.2, -1.6), V(0, .4, 1.0), 42)],
+  [89.0, S(V(-.2, 1.2, .5), V(-.6, .18, 1.2), 34)],
+  [LS[20], F(1.4, .5, .05, 38, { ly: -.2 })],
+  [93.1, S(V(.75, .32, .36), V(.2, .1, .84), 40)],
+  [94.0, F(.95, .35, .0, 34)],
+  [LS[21], F(2.6, .3, -.3, 40, { ly: -.6 })],
 ];
 function shotAt(t) { let i = 0; while (i < SHOTS.length - 1 && t >= SHOTS[i + 1][0]) i++; return i; }
 
@@ -247,7 +287,6 @@ const toLocal = v => camp.worldToLocal(v.clone());
 const PIX = new Uint8Array(W * H * 4), raw = document.createElement('canvas'); raw.width = W; raw.height = H; const rawCtx = raw.getContext('2d'), IMG = rawCtx.createImageData(W, H);
 const VIG = (() => { const g = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.35)'); return g; })();
 window.frame = (t) => {
-  const si = shotAt(t), sh = window.CAM ? window.CAM(t) : SHOTS[si][1](t);
   const dawn = smooth(87.6, 90.5, t);
   const rot = ease(clamp((t - 58.5) / 1.4)) * Math.PI / 2;
   camp.rotation.y = rot; camp.updateMatrixWorld(true);
@@ -272,19 +311,20 @@ window.frame = (t) => {
   stakes.forEach((st, i) => { const k = clamp((t - 50.3 - i * .22) / .35); st.visible = k > 0; st.position.y = .35 + (1 - easeOut(k)) * 1.2; });
   // fire along the nodya
   let fsum = 0;
-  flames.forEach((s, i) => { const ud = s.userData; const lvl = logsOn ? nodyaFire(ud.x, t) * (t >= 47.9 && t < 52.6 ? .9 : 1) : 0; fsum += lvl; const f = fl(t, ud.k);
-    s.visible = lvl > .02; if (!s.visible) return; const top = (t >= 47.9 && t < 52.6) ? 2 * LR + .02 : 2 * LR + gap * .5;
-    s.position.set(ud.x, top + .1 * lvl * f + .04, ud.z * (1 + .2 * Math.sin(t * 5 + i)) + (t >= 47.9 && t < 52.6 ? 0 : 0));
-    const hh = ud.h * (1 + .25 * Math.sin(t * 3.1 + ud.k * 1.3)); s.scale.set(.17 * lvl * f, .46 * hh * lvl * (f * f), 1); s.position.y += .12 * hh * lvl; s.material.opacity = Math.min(.72, lvl * .8); s.material.rotation = Math.sin(t * 7 + i) * .12; });
+  flames.forEach((s, i) => { const ud = s.userData; let lvl = logsOn ? nodyaFire(ud.x, t) * (t >= 47.9 && t < 52.6 ? .9 : 1) : 0; fsum += lvl; const f = fl(t, ud.k);
+    s.visible = lvl > .02; if (!s.visible) return; const rolled = t >= 47.9 && t < 52.6; const base = rolled ? 2 * LR : ud.row === 2 ? 4 * LR + gap : 2 * LR + gap * .5;
+    if (ud.row === 2 && !rolled) lvl *= .8; const zz = rolled ? ud.z * .6 : ud.z;
+    s.position.set(ud.x, base + .02, zz);
+    const hh = ud.h * (1 + .25 * Math.sin(t * 3.1 + ud.k * 1.3)); const sw = .21 * lvl * f, shh = (ud.row === 2 ? .46 : .36) * hh * lvl * (f * f); s.scale.set(sw, shh, 1); s.position.y += shh * .46; s.material.opacity = Math.min(.88, lvl * 1.0); s.material.rotation = Math.sin(t * 6 + i) * .1; s.material.map = flameTexs[(Math.floor(t * 12 + ud.k * 2.3)) % 6]; });
   const fireK = fsum / flames.length;
-  flameGlow.forEach((g, i) => { const lvl = logsOn ? nodyaFire(g.userData.x, t) : 0; g.visible = lvl > .02; g.position.set(g.userData.x, 2 * LR + .2, 0); g.scale.setScalar(1.2 * lvl * fl(t, i + 40)); g.material.opacity = .3 * lvl; });
-  logMats.forEach((m, i) => { m.emissiveIntensity = (fireK * 2.2 + burnK * 1.2) * fl(t, 90 + i) * (i === 1 && t >= 47.9 && t < 52.6 ? .4 : 1); });
+  flameGlow.forEach((g, i) => { const lvl = logsOn ? nodyaFire(g.userData.x, t) : 0; g.visible = lvl > .02; g.position.set(g.userData.x, 2 * LR + .2, 0); g.scale.setScalar(1.2 * lvl * fl(t, i + 40)); g.material.opacity = 0; g.visible = false; });
+  logMats.forEach((m, i) => { m.emissiveIntensity = .09 * (fireK * 1.5 + burnK * 1.0) * fl(t, 90 + i) * (i === 1 && t >= 47.9 && t < 52.6 ? .4 : 1); });
   // small campfire
   const sfk = smallFire(t);
   sf.g.visible = t < 8.1 || between(t, 12.06, 18.9);
   if (sf.g.visible) { const burnt = t < 8.1 ? smooth(4.3, 6.3, t) : smooth(13.9, 14.8, t) * (1 - smooth(15.4, 15.7, t)) * .6 + smooth(16.2, 18.5, t) * .5;
     sf.sticks.forEach((s, i) => { s.scale.set(1, 1 - burnt * .5, 1); s.material.color.setRGB(lerp(.35, .12, burnt), lerp(.25, .1, burnt), lerp(.19, .09, burnt)); });
-    sf.flames.forEach((s, i) => { const f = fl(t, i); const a = i / 9 * 6.28; s.visible = sfk > .02; s.position.set(Math.cos(a) * .08 * (i % 3), .2 + .18 * sfk * f, Math.sin(a) * .08 * (i % 3)); s.scale.set(.28 * sfk * f, .55 * sfk * f * f, 1); s.material.opacity = Math.min(1, sfk * 1.2); });
+    sf.flames.forEach((s, i) => { const f = fl(t, i); const a = i / 7 * 6.28; s.visible = sfk > .02; s.position.set(Math.cos(a) * .07 * (i % 3), .2 + .18 * sfk * f, Math.sin(a) * .07 * (i % 3)); s.scale.set(.32 * sfk * f, .6 * sfk * f * f, 1); s.material.opacity = Math.min(1, sfk * 1.2); s.material.map = flameTexs[(Math.floor(t * 12 + i * 2.3)) % 6]; });
     sf.glow.visible = sfk > .01; sf.glow.position.y = .3; sf.glow.scale.setScalar(1.6 * sfk); sf.glow.material.opacity = .6 * sfk; }
   // tinder
   barkG.visible = between(t, 26.3, 33.2);
@@ -306,7 +346,7 @@ window.frame = (t) => {
   wall.bough.forEach((b, i) => { const k = clamp((t - 67.6 - i * .07) / .35); b.visible = k > 0; b.position.copy(b.userData.base).add(V(0, (1 - easeOut(k)) * .8, 0)); b.scale.setScalar(Math.max(.01, k)); });
   bed.forEach((b, i) => { const k = clamp((t - 72.3 - i * .1) / .35); b.visible = k > 0; b.position.copy(b.userData.base).add(V(0, (1 - easeOut(k)) * 1.0, 0)); b.scale.setScalar(Math.max(.01, k)); });
   backpack.visible = t >= 12.06;
-  distLine.visible = between(t, 79.9, 82.6); distLine.position.set(.45, .06, LR + .02); distLine.children.forEach(c => c.material.opacity = smooth(79.9, 80.3, t) * (1 - smooth(82.2, 82.6, t)));
+  distLine.visible = false; distLine.position.set(.45, .06, LR + .02); distLine.children.forEach(c => c.material.opacity = smooth(79.9, 80.3, t) * (1 - smooth(82.2, 82.6, t)));
 
   // ---------- Mikhailovich ----------
   const P = { blink: blinkAt(t + .7), wind: 0 };
@@ -364,6 +404,10 @@ window.frame = (t) => {
   else { R0.position.set(.25, 0, LIEZ + .1); face(R0, 3.6, .8); P.arms = [[-.2, .15, -.25], [-.2, .15, -.25]]; P.head = [0, 0, 0];
     if (t > 95.6) { const w = Math.sin((t - 95.6) * 9); P.arms[1] = [-2.8, .3 + w * .25, -.4]; }
     P.legs1 = smooth(95.3, 95.8, t); }
+  // facial expression by beat: [t0, t1, brow (-1 worried .. +1 stern), mouth (0 line .. 1 open)]
+  const EXPR = [[5.6, 8.1, -.8, .5], [10.3, 12.06, -.5, .2], [13.9, 15.2, .9, 0], [16.2, 17.0, .9, 0], [17.0, 17.78, .2, .25], [23.9, 25.5, 1, .1], [30.6, 33.06, -.1, .35], [33.6, 37.9, -.9, .3],
+    [42.4, 43.84, .1, .3], [43.84, 47.5, .2, 0], [47.9, 49.6, -.6, 1], [50.2, 51.4, 1, 0], [55.8, 58.4, -.9, .7], [63.4, 65.5, -.6, .2], [70.5, 71.9, .1, .3], [76.9, 78.6, -.7, 1], [91.9, 92.9, -.2, .2], [92.9, 95.28, -1, 1], [95.6, 100.4, .1, .35]];
+  if (P.brow === undefined) { for (const e of EXPR) if (between(t, e[0], e[1])) { const k = smooth(e[0], e[0] + .25, t) * (1 - smooth(e[1] - .2, e[1], t)); P.brow = lerp(.4, e[2], k); P.mouth = e[3] * k; } }
   pose(MK, P);
   if (P.legs1) { MK.legs[0].hp.rotation.x = -.9 * P.legs1; MK.legs[0].kn.rotation.x = 1.2 * P.legs1; R0.rotation.z = Math.sin(t * 5) * .04; }
   MK.root.updateMatrixWorld(true);
@@ -426,6 +470,8 @@ window.frame = (t) => {
   const tl = t < 83.3 ? 0 : smooth(83.3, 87.3, t) * 4 + (t - 83.3) * .02; WD.stars.rotation.y = t * .002 + tl * .5; WD.stars.material.opacity = 1 - dawn; WD.moon.material.opacity = 1 - dawn * .9;
 
   // ---------- camera ----------
+  { const hw = MK.head.localToWorld(V(0, 0, 0)), fw = MK.head.localToWorld(V(0, 0, 1)); HEADL = camp.worldToLocal(hw.clone()); FWD = camp.worldToLocal(fw.clone()).sub(HEADL); }
+  const si = shotAt(t), sh = window.CAM ? window.CAM(t) : SHOTS[si][1](t, SHOTS[si][0]);
   camera.fov = sh.fov || 40; camera.updateProjectionMatrix();
   const cp = sh.w ? sh.p.clone() : L(sh.p.x, sh.p.y, sh.p.z), cl = sh.w ? sh.l.clone() : L(sh.l.x, sh.l.y, sh.l.z);
   const shk = shake(t, 19.32, .05, .4).add(shake(t, 21.12, .04, .4)).add(shake(t, 48.65, .04, .4));
@@ -442,22 +488,25 @@ window.frame = (t) => {
   if (shiver > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, H * .7); g.addColorStop(0, 'rgba(120,170,255,0)'); g.addColorStop(1, `rgba(170,210,255,${.35 * shiver})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   if (between(t, 83.3, 87.4)) { const k = Math.sin(clamp((t - 83.3) / 4.1) * Math.PI); ctx.fillStyle = `rgba(0,0,10,${.18 * k})`; ctx.fillRect(0, 0, W, H); }
   ctx.fillStyle = VIG; ctx.fillRect(0, 0, W, H);
-  const CARDS = [
-    { kind: 'nodya', title: 'Нодья', legend: ['два бревна друг на друге', 'горят по всей длине'], t0: 19.0, t1: 22.6 },
-    { kind: 'bark', title: 'Растопка', legend: ['берёста горит даже сырой', 'ветки зажгут бревно'], t0: 27.4, t1: 32.8 },
-    { kind: 'noair', title: 'Нет воздуха', legend: ['щель слишком узкая', 'огонь задыхается'], t0: 34.6, t1: 37.7 },
-    { kind: 'air', title: 'Клинья', legend: ['держат щель открытой', 'воздух питает огонь'], t0: 40.4, t1: 43.7 },
-    { kind: 'length', title: 'Нодья и костёр', legend: ['тлеет всю ночь', 'куча — 30 минут'], t0: 44.4, t1: 47.3 },
-    { kind: 'stakes', title: 'Колышки', legend: ['держат верхнее бревно', 'не дают скатиться'], t0: 50.8, t1: 53.7 },
-    { kind: 'wind', title: 'Вдоль ветра', legend: ['ветер дует вдоль', 'дым уходит в сторону'], t0: 59.8, t1: 63.1 },
-    { kind: 'mirror', title: 'Экран из лапника', legend: ['тепло от огня', 'отражается обратно'], t0: 69.0, t1: 71.8 },
-    { kind: 'bed', title: 'Подстилка', legend: ['снег забирает тепло', 'ветки держат воздух'], t0: 72.4, t1: 75.6 },
-    { kind: 'dist', title: 'Безопасное место', legend: ['искры не долетают', 'тепло доходит'], t0: 80.0, t1: 83.2 },
-    { kind: 'burn', title: 'До самого утра', legend: ['брёвна тлеют медленно', 'тепло 6–8 часов'], t0: 83.8, t1: 87.2 },
-  ];
-  if (!window.NOUI) { CARDS.forEach(c => drawCard(ctx, c, t)); drawSubs(ctx, chunks, t); }
+  // own-identity overlays: yellow tags on 3D points, white blueprint dimensions, stamp
+  const SP = (x, y, z) => { const v = L(x, y, z).project(camera); return v.z > 1 ? [NaN, NaN] : [(v.x * .5 + .5) * W, (-v.y * .5 + .5) * H]; };
+  if (!window.NOUI) {
+    const TAGS = [
+      ['НОДЬЯ', [0, 3 * LR + .25, 0], 19.6, 22.6, 1], ['БЕРЁСТА', [-.3, 2 * LR + .05, LR], 27.4, 32.8, -1], ['НЕТ ВОЗДУХА', [0, 2 * LR + .02, LR], 34.4, 37.7, 1],
+      ['КЛИН', [1.0, 2 * LR + .04, 0], 40.4, 43.7, -1], ['ГОРИТ 8 ЧАСОВ', [0, 4 * LR + .3, 0], 44.4, 47.3, 1], ['КОЛЫШЕК', [.95, .75, -LR - .06], 50.9, 53.7, 1],
+      ['ВДОЛЬ ВЕТРА', [.75, .3, 0], 59.8, 63.1, 1], ['ЭКРАН ИЗ ЛАПНИКА', [-.3, 1.0, WALLZ], 69.0, 71.8, -1], ['ЛАПНИК', [.6, .06, LIEZ], 72.4, 75.6, 1], ['6–8 ЧАСОВ ТЕПЛА', [0, 4 * LR + .2, 0], 83.8, 87.2, 1],
+    ];
+    TAGS.forEach(([txt, p3, t0, t1, side]) => { if (t >= t0 - .1 && t < t1) { const [x, y] = SP(...p3); drawTag(ctx, txt, x, y, t, t0, t1, side); } });
+    const DIMS = [
+      ['2,5 М', [-LL / 2, LR + .02, LR + .25], [LL / 2, LR + .02, LR + .25], 20.2, 22.6], ['ЩЕЛЬ 5 СМ', [-.5, 2 * LR + gap / 2, LR + .12], [.5, 2 * LR + gap / 2, LR + .12], 41.2, 43.7],
+      ['ВЫТЯНУТАЯ РУКА', [.45, .06, LR + .02], [.45, .06, LR + 1.02], 80.3, 83.2],
+    ];
+    DIMS.forEach(([lab, a3, b3, t0, t1]) => { if (t >= t0 && t < t1) { const [x0, y0] = SP(...a3), [x1, y1] = SP(...b3); drawDim(ctx, lab, x0, y0, x1, y1, t, t0, t1); } });
+    drawStamp(ctx, t, LS[19] + .2, LS[20] - .1);
+    drawSubs(ctx, chunks, t);
+  }
   if (t > END - .5) { ctx.fillStyle = `rgba(0,0,0,${clamp((t - (END - .5)) / .5)})`; ctx.fillRect(0, 0, W, H); }
   return out.toDataURL('image/jpeg', .92);
 };
-window.END = END; window.DBG = () => ({ scene, MK, renderer, camera, V, camp, logs, bokeh, bloom, composer });
+window.END = END; window.DBG = () => ({ scene, MK, renderer, camera, V, camp, logs, bokeh, bloom, composer, flames, flameGlow, logMats });
 </script></body></html>

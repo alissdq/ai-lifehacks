@@ -135,6 +135,10 @@ export function makeMikh(o = {}) {
   // grey stubble dots on the jaw
   { const st = canvasTex(256, 128, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 170; i++) { const x = rnd(i + 70) * w, y = rnd(i + 71) * h, cx = (x - w / 2) / (w / 2), cy = y / h; if (cy < .25 + Math.abs(cx) * .1 || (Math.abs(cx) < .5 && cy < .55)) continue; g.fillStyle = 'rgba(110,105,100,.75)'; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); } });
     const sm = mesh(new THREE.PlaneGeometry(.46, .23), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false }), 0, -.15, FZ + .003, head, false); sm.userData.noOutline = true; }
+  // pencil behind the right ear (series signature)
+  { const pen = new THREE.Group(); pen.position.set(.33, .05, .02); pen.rotation.set(0, 0, -1.05); head.add(pen);
+    mesh(cyl(.016, .016, .2, 6), M(0xf2b51a, { roughness: .5 }), 0, 0, 0, pen); mesh(new THREE.ConeGeometry(.016, .045, 6), M(0xe8c99a, { roughness: .7 }), 0, .122, 0, pen);
+    mesh(new THREE.ConeGeometry(.006, .016, 6), M(0x222222), 0, .148, 0, pen); mesh(cyl(.017, .017, .03, 8), M(0xbfbfbf, { metalness: .6, roughness: .3 }), 0, -.11, 0, pen); mesh(cyl(.016, .016, .025, 8), M(0xe07a8a), 0, -.135, 0, pen); }
   // hair tufts under the cap
   for (const s of [-1, 1]) { const h = mesh(sph(.08, 12), white, s * .27, .15, -.06, head); h.scale.set(.55, .8, 1.1); }
   // glasses: thick round black frames
