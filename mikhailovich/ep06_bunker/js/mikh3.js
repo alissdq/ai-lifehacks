@@ -184,7 +184,7 @@ export function makeMikh(o = {}) {
   for (const s of [-1, 1]) { const h = mesh(sph(.08, 12), white, s * .27, .15, -.06, head); h.scale.set(.55, .8, 1.1); }
   { const rim = M(0x111114, { roughness: .25, metalness: .2 });
     for (const s of [-1, 1]) { const r = mesh(new THREE.TorusGeometry(.055, .009, 10, 32), rim, s * .095, .035, FZ + .03, head); r.userData.noOutline = true;
-      const a = mesh(box(.012, .012, .27), rim, s * .29, .05, .14, head); a.userData.noOutline = true; a.rotation.y = s * .06; }
+      const a = mesh(box(.08, .012, .012), rim, s * .185, .045, FZ + .018, head); a.userData.noOutline = true; }
     const br = mesh(box(.06, .012, .012), rim, 0, .05, FZ + .03, head); br.userData.noOutline = true; }
   const cap = new THREE.Group(); cap.position.set(0, .27, -.01); cap.rotation.x = -.1; head.add(cap);
   const crown = mesh(sph(.36, 28), capM, 0, .0, -.01, cap); crown.scale.set(1.0, .4, 1.05);
