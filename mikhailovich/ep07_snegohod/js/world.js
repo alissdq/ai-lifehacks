@@ -221,9 +221,9 @@ function windowTex() {
     c.fillStyle = '#f4f0e6'; c.fillRect(w / 2 - 5, 0, 10, h); c.fillRect(0, h * .36, w, 10);
   });
 }
-function makeHouse() {
-  const g = new THREE.Group(); const W2 = 5.2, D = 3.2, Hh = 2.6;
-  const wall = pbr('blue_painted_planks', 2.5, 1.4); const trim = M(0xf2efe6, { roughness: .6 });
+export function makeHouse(o = {}) {
+  const g = new THREE.Group(); const W2 = o.w ?? 5.2, D = 3.2, Hh = 2.6;
+  const wall = pbr('blue_painted_planks', 2.5, 1.4, o.tint ? { color: o.tint } : {}); const trim = M(0xf2efe6, { roughness: .6 });
   mesh(box(W2, Hh, D), wall, 0, Hh / 2 + .25, 0, g);
   mesh(box(W2 + .1, .3, D + .1), pbr('red_brick_03', 3, .2, { color: 0x9a8a80 }), 0, .15, 0, g); // brick base
   const roofM = pbr('roof_07', 3, 1.2, { color: 0x8a8f96 }), snowM = pbr('snow_02', 3, 1, { color: 0xf2f5ff });
@@ -238,7 +238,7 @@ function makeHouse() {
   // chimney
   mesh(box(.5, 1.4, .5), pbr('red_brick_03', .6, 1.3), -1.2, Hh + rise + .2, -.4, g); mesh(box(.6, .08, .6), snowM, -1.2, Hh + rise + .92, -.4, g);
   // front windows with carved white frames (nalichniki)
-  const wt = windowTex(); const glow = new THREE.MeshStandardMaterial({ map: wt, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 1.25, roughness: .2 });
+  const wt = windowTex(); const glow = new THREE.MeshStandardMaterial({ map: wt, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: o.dark ? .08 : 1.25, roughness: .2 });
   for (const x of [-1.6, .1]) {
     mesh(new THREE.PlaneGeometry(.9, 1.0), glow, x, 1.65, D / 2 + .012, g, false);
     for (const dx of [-.5, .5]) mesh(box(.1, 1.2, .05), trim, x + dx, 1.65, D / 2 + .03, g);
@@ -254,7 +254,7 @@ function makeHouse() {
   g.userData.porch = V(1.6, 2.45, D / 2 + .25);
   return g;
 }
-function makeAppleTree() {
+export function makeAppleTree() {
   const g = new THREE.Group(), bark = pbr('bark_brown_02', 1, 2, { color: 0x6a5a50 }), snowM = M(0xf4f7ff, { roughness: .9 });
   const branch = (p, dir, len, r, d, seed) => {
     const end = p.clone().addScaledVector(dir, len); const m = mesh(cyl(r * .7, r, len, 8), bark, 0, 0, 0, g); m.position.copy(p).lerp(end, .5); m.quaternion.setFromUnitVectors(V(0, 1, 0), dir.clone().normalize());
@@ -265,7 +265,7 @@ function makeAppleTree() {
   const ring = mesh(new THREE.CircleGeometry(.5, 20), M(0xe5ebfb, { roughness: 1 }), 0, .01, 0, g); ring.rotation.x = -Math.PI / 2;
   return g;
 }
-function makeFence(len, seed = 0) {
+export function makeFence(len, seed = 0) {
   const g = new THREE.Group(), pk = pbr('green_rough_planks', .3, 1, { color: 0x8aa58a }), rail = pbr('weathered_planks', 3, .1);
   const n = Math.round(len / .22);
   for (let i = 0; i <= n; i++) { const h = 1.25 + rnd(i + seed) * .08; const p = mesh(box(.11, h, .025), pk, -len / 2 + i * .22, h / 2, 0, g); p.rotation.z = (rnd(i + seed + 3) - .5) * .06;

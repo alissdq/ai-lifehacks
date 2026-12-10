@@ -284,3 +284,41 @@ export function buildShed(parent) {
   const bulb = makeShedBulb(); bulb.position.set(-.1, S.h - .55, -.3); g.add(bulb); g.userData.bulb = bulb;
   return g;
 }
+
+// ---------------- village street at night: the background for the ride (street along x at z = zs)
+import { makeHouse, makeFence, makeAppleTree } from './world.js';
+import { model } from './util.js';
+const TINTS = [0xffffff, 0xd9a07a, 0x9ad0a0, 0xe8d28a, 0xc9b8e8, 0xffffff, 0xa8c8f0, 0xe0a0a0];
+export function buildVillage(scene, zs = 30) {
+  const g = new THREE.Group(); scene.add(g); const chimneys = [], lamps = [];
+  const fit = (o, h) => { const b = new THREE.Box3().setFromObject(o), s = h / (b.max.y - b.min.y); o.scale.multiplyScalar(s); return o; };
+  // far side of the street: a row of houses facing the street, each with its own fence and gate
+  for (let i = 0; i < 8; i++) {
+    const x = -30 + i * 8.6 + (rnd(i) - .5) * 1.5, z = zs - 7.5 - rnd(i + 3) * 1.2;
+    const h = makeHouse({ tint: TINTS[i % TINTS.length], dark: rnd(i + 7) < .25 }); h.position.set(x, 0, z); h.rotation.y = (rnd(i + 5) - .5) * .12; g.add(h);
+    chimneys.push(h.localToWorld(V(-1.2, 2.6 + 1.2 + 1.0, -.4)));
+    const f = makeFence(7.6, i * 3); f.position.set(x, 0, zs - 3.2); g.add(f);
+    if (i % 2 === 0) { const t = makeAppleTree(); t.position.set(x + 3.4, 0, zs - 4.6); t.scale.setScalar(1.3); g.add(t); }
+  }
+  // second row further back (roofs and lit windows over the fences), a few firs
+  for (let i = 0; i < 7; i++) { const h = makeHouse({ tint: TINTS[(i + 3) % TINTS.length], dark: rnd(i + 21) < .4 }); h.position.set(-26 + i * 9.2, 0, zs - 17 - rnd(i + 11) * 2); h.rotation.y = (rnd(i + 13) - .5) * .3; g.add(h);
+    chimneys.push(h.localToWorld(V(-1.2, 2.6 + 1.2 + 1.0, -.4))); }
+  const firM = M(0x1f3a2c, { roughness: .9 }), snowM = M(0xeef3ff, { roughness: .9 });
+  for (let i = 0; i < 14; i++) { const t = new THREE.Group(), s = 1.6 + rnd(i + 40) * 1.6; t.position.set(-34 + i * 5.3 + rnd(i + 41) * 2, 0, zs - 12 - rnd(i + 42) * 3); t.scale.setScalar(s); g.add(t);
+    mesh(cyl(.06, .09, .6, 8), M(0x4a3526), 0, .3, 0, t); for (let k = 0; k < 3; k++) { mesh(new THREE.ConeGeometry(.75 - k * .2, .9, 10), firM, 0, .7 + k * .5, 0, t); mesh(new THREE.ConeGeometry(.6 - k * .17, .3, 10), snowM, 0, 1.02 + k * .5, 0, t); } }
+  // street lamps on wooden poles along the near edge, warm pools of light on the snow
+  for (let i = 0; i < 5; i++) { const x = -20 + i * 11, z = zs - 2.2, p = new THREE.Group(); p.position.set(x, 0, z); g.add(p);
+    mesh(cyl(.07, .09, 5.2, 8), M(0x5a4532, { roughness: .9 }), 0, 2.6, 0, p); mesh(cyl(.025, .025, 1.0, 6), M(0x333333), 0, 5.0, .45, p).rotation.x = Math.PI / 2;
+    mesh(new THREE.ConeGeometry(.22, .18, 16, 1, true), M(0x2c2c2c, { side: THREE.DoubleSide }), 0, 4.9, .95, p);
+    const b = mesh(sph(.08, 12), new THREE.MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xffd48a, emissiveIntensity: 3 }), 0, 4.82, .95, p); b.userData.noOutline = true;
+    const L = new THREE.SpotLight(0xffc77a, 30, 14, .75, .6, 1.4); L.position.set(x, 4.8, z + .95); L.target.position.set(x, 0, z + 1.6); g.add(L, L.target); lamps.push(L); }
+  // telegraph wires between the lamps
+  const wire = M(0x111111); for (let i = 0; i < 4; i++) { const a = V(-20 + i * 11, 4.95, zs - 2.2), b = V(-9 + i * 11, 4.95, zs - 2.2), m = a.clone().lerp(b, .5).add(V(0, -.5, 0));
+    const t = mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 20, .008, 4), wire, 0, 0, 0, g, false); t.userData.noOutline = true; }
+  // tyre tracks and footpaths in the street snow
+  const trk = mesh(new THREE.PlaneGeometry(90, 1.2), new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: canvasTex(1024, 32, (c, w, h) => { c.fillStyle = 'rgba(70,80,120,.28)'; c.fillRect(0, 4, w, 6); c.fillRect(0, 22, w, 6); }) }), 0, .005, zs - .2, g, false);
+  trk.rotation.x = -Math.PI / 2;
+  g.traverse(o => { if (o.isMesh && o.castShadow === undefined) o.castShadow = true; });
+  g.userData = { chimneys, lamps };
+  return g;
+}

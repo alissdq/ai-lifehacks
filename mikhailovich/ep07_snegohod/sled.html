@@ -12,7 +12,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeMikh, pose, handTo, footTo, lookAt, gripQuat, blinkAt } from './js/mikh3.js';
 import { buildWorld, preloadWorld, SHADOW_LAYER } from './js/world.js';
-import { makeSnowmobile, buildShed, SHED } from './js/sled.js';
+import { makeSnowmobile, buildShed, buildVillage, SHED } from './js/sled.js';
 import { Puffs } from './js/fx.js';
 import { drawTag } from './js/ui2.js';
 
@@ -42,11 +42,12 @@ const shedG = new THREE.Group(); shedG.position.copy(SHED_P); scene.add(shedG);
 const bulbL = new THREE.PointLight(0xffc27a, 4.2, 9, 1.4); bulbL.castShadow = true; bulbL.shadow.mapSize.set(1024, 1024); bulbL.shadow.bias = -.002; scene.add(bulbL);
 const shedFill = new THREE.PointLight(0xffb070, .9, 7, 1.5); scene.add(shedFill);
 
-let MK, holder, WD, SM, SHD, puffs;
+let MK, holder, WD, SM, SHD, puffs, VIL; const RIDE_Z = 30; scene.add(moon.target);
 manager.onLoad = async () => {
   { const ff = new FontFace('RC', 'url(fonts/rc800.woff2)', { weight: '800' }); await ff.load(); document.fonts.add(ff); }
   WD = buildWorld(scene); WD.setCut(false); WD.lid.rotation.x = 0;
   SHD = buildShed(shedG);
+  VIL = buildVillage(scene, RIDE_Z);
   SM = makeSnowmobile({ w: .4 }); SM.scale.setScalar(1.3); scene.add(SM);
   MK = makeMikh(); holder = new THREE.Group(); holder.add(MK.root); scene.add(holder);
   puffs = new Puffs(scene, 200);
@@ -79,7 +80,7 @@ window.frame = (t) => {
   SM.userData.spot.intensity = 0; SM.userData.headlight.userData.glass.material.emissiveIntensity = 0;
   PARTS.forEach(p => SM.userData.parts[p].visible = true); SM.userData.drive(t * .4); SM.userData.steer(0);
   if (holder.parent !== scene) scene.add(holder); MK.root.visible = true;
-  hemi.intensity = 1.0; moon.intensity = .9; bulbL.intensity = 0; shedFill.intensity = 0;
+  hemi.intensity = 1.0; moon.intensity = .9; moon.position.set(-6, 12, 5); moon.target.position.set(0, 0, 0); bulbL.intensity = 0; shedFill.intensity = 0;
   const tags = [];
   if (k === 0) { // turntable outside in the yard, headlight on
     SM.position.set(2.6, 0, 3.2); SM.rotation.set(0, -.6 + u * Math.PI * 1.2, 0); MK.root.visible = false;
@@ -100,7 +101,9 @@ window.frame = (t) => {
     TAGS.forEach(([p, txt, at], i) => { const ti = t0 + PARTS.indexOf(p) * .62; if (t >= ti && t < ti + 2.2) tags.push([txt, SM.localToWorld(V(...at)), ti, ti + 2.2, i % 2 ? -1 : 1]); });
     cam = [S(lerp(1.3, .9, smooth(0, 1, u)), lerp(2.6, 2.4, u), lerp(4.0, 4.4, u)), S(.1, .35, -.2), 40];
   } else { // night ride along the yard: he sits, headlight cuts the dark, snow sprays off the track
-    const s = (t - t0) * 3.2, z = 4.6, x = -7 + s;
+    const s = (t - t0) * 3.2, z = RIDE_Z, x = -7 + s;
+    moon.position.set(x - 6, 12, z + 5); moon.target.position.set(x, 0, z);
+    VIL.userData.chimneys.forEach((c, i) => puffs.emit(c, V(.6, 2.2, .2), t, 6, 3.5, .5, .6, 50 + i, .35, 0xc8cee0, 2.4));
     SM.position.set(x, 0, z); SM.rotation.set(0, Math.PI / 2, 0); SM.userData.drive(s); SM.userData.steer(Math.sin(t * 1.3) * .08);
     SM.userData.spot.intensity = 40; SM.userData.headlight.userData.glass.material.emissiveIntensity = 3;
     SM.updateMatrixWorld(true); seated(t);
