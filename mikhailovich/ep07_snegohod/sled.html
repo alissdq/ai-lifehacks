@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body><script type="module">
+// Ep07 step 1 preview: the snowmobile (turntable, build-up with tags, night ride) and the shed with Mikhalych.
+import * as THREE from 'three';
+import { V, preloadTex, clamp, lerp, smooth, manager } from './js/util.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { makeMikh, pose, handTo, footTo, lookAt, gripQuat, blinkAt } from './js/mikh3.js';
+import { buildWorld, preloadWorld, SHADOW_LAYER } from './js/world.js';
+import { makeSnowmobile, buildShed, SHED } from './js/sled.js';
+import { Puffs } from './js/fx.js';
+import { drawTag } from './js/ui2.js';
+
+const W = 720, H = 1280;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(40, W / H, .03, 300);
+const composer = new EffectComposer(renderer); composer.setSize(W, H);
+const bokeh = new BokehPass(scene, camera, { focus: 4, aperture: .0015, maxblur: .005 });
+composer.addPass(new RenderPass(scene, camera)); composer.addPass(bokeh); composer.addPass(new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), .3, .35, .9)); composer.addPass(new OutputPass());
+const out = document.createElement('canvas'); out.width = W; out.height = H; const ctx = out.getContext('2d');
+
+preloadTex(['snow_02', 'weathered_planks', 'red_brick_03', 'brown_planks_05', 'blue_painted_planks', 'roof_07', 'weathered_plank_siding', 'green_rough_planks', 'bark_brown_02', 'rusty_metal_02']);
+preloadWorld();
+{ const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#0b1533'); gr.addColorStop(.5, '#22325f'); gr.addColorStop(.8, '#4d5284'); gr.addColorStop(1, '#6d6c98'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
+scene.fog = new THREE.Fog(0x36436e, 12, 45);
+const hemi = new THREE.HemisphereLight(0x8fa6e0, 0x3a3f58, 1.0); scene.add(hemi);
+const moon = new THREE.DirectionalLight(0xa9bcff, .9); moon.position.set(-6, 12, 5); moon.castShadow = true; moon.shadow.mapSize.set(4096, 4096);
+Object.assign(moon.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 }); moon.shadow.bias = -.0004; moon.shadow.camera.layers.enable(SHADOW_LAYER); scene.add(moon);
+
+// the shed stands away from the dacha; we only ever see its inside
+const SHED_P = V(30, 0, 0);
+const shedG = new THREE.Group(); shedG.position.copy(SHED_P); scene.add(shedG);
+const bulbL = new THREE.PointLight(0xffc27a, 4.2, 9, 1.4); bulbL.castShadow = true; bulbL.shadow.mapSize.set(1024, 1024); bulbL.shadow.bias = -.002; scene.add(bulbL);
+const shedFill = new THREE.PointLight(0xffb070, .9, 7, 1.5); scene.add(shedFill);
+
+let MK, holder, WD, SM, SHD, puffs;
+manager.onLoad = async () => {
+  { const ff = new FontFace('RC', 'url(fonts/rc800.woff2)', { weight: '800' }); await ff.load(); document.fonts.add(ff); }
+  WD = buildWorld(scene); WD.setCut(false); WD.lid.rotation.x = 0;
+  SHD = buildShed(shedG);
+  SM = makeSnowmobile({ w: .4 }); SM.scale.setScalar(1.3); scene.add(SM);
+  MK = makeMikh(); holder = new THREE.Group(); holder.add(MK.root); scene.add(holder);
+  puffs = new Puffs(scene, 200);
+  shedG.updateMatrixWorld(true); bulbL.position.copy(SHD.userData.bulb.localToWorld(SHD.userData.bulb.userData.light.clone())); shedFill.position.copy(SHED_P).add(V(.6, 1.1, 1.0));
+  window.ready = true;
+};
+
+const S = (x, y, z) => V(x, y, z).add(SHED_P);   // shed-local → world
+const PARTS = ['frame', 'track', 'rollers', 'tension', 'engine', 'drive', 'skis', 'steer', 'throttle', 'seat', 'tank', 'light'];
+const TAGS = [['frame', 'РАМА ИЗ ТРУБ', [.27, .42, -.6]], ['track', 'ЛЕНТА ТРАНСПОРТЁРА', [-.2, .02, -.75]], ['rollers', 'КАТКИ ОТ ТАЧКИ', [-.14, .12, -.55]], ['engine', '«ДРУЖБА»', [-.02, .7, .36]],
+  ['drive', 'ЗВЁЗДОЧКИ', [.6, .17, .15]], ['skis', 'ЛЫЖИ', [-.36, .05, 1.3]], ['steer', 'РУЛЬ ОТ ВЕЛИКА', [-.27, 1.0, .7]], ['seat', 'СИДЕНЬЕ «ЖИГУЛИ»', [0, .9, -.5]], ['tank', 'БАК-КАНИСТРА', [0, .8, -.98]], ['light', 'ФАРА', [0, .85, .95]]];
+const SH = [   // [t0, t1, label]
+  [0, 6, 'СНЕГОХОД: ОБЛЁТ'], [6, 11, 'САРАЙ + МИХАЛЫЧ'], [11, 18.5, 'СБОРКА ПО ДЕТАЛЯМ'], [18.5, 25, 'ПОЕЗДКА НОЧЬЮ'],
+];
+const END = 25; window.END = END;
+function seated(t) {   // Mikhalych on the seat, hands on the grips, feet on the footboards
+  holder.position.set(0, 0, 0); holder.rotation.set(0, 0, 0); holder.scale.setScalar(1 / SM.scale.x); SM.add(holder);
+  const seatW = SM.localToWorld(SM.userData.seat.clone());
+  pose(MK, { sit: 1, drop: seatW.y - .55, lean: .32, blink: blinkAt(t), brow: .85, mouth: .1, grip: [.9, .9], head: [0, -.1, 0] });
+  MK.root.position.z = (SM.userData.seat.z - .02) * SM.scale.x; MK.root.updateMatrixWorld(true);
+  const q = SM.getWorldQuaternion(new THREE.Quaternion());
+  for (const i of [0, 1]) { const s = MK.arms[i].s, gp = SM.userData.grips[s > 0 ? 1 : 0];
+    handTo(MK, i, SM.localToWorld(gp.clone()), gripQuat(V(1, 0, 0).applyQuaternion(q), V(0, -1, -.4).applyQuaternion(q)), V(s, -.5, -.4).applyQuaternion(q)); }
+  for (const i of [0, 1]) { const sx = Math.sign(MK.legs[i].hp.position.x) || (i ? 1 : -1); footTo(MK, i, SM.localToWorld(V(sx * .36, .5, .3)), V(0, .3, 1).applyQuaternion(q)); }
+}
+window.frame = (t) => {
+  let k = 0; while (k < SH.length - 1 && t >= SH[k][1]) k++;
+  const [t0, t1, label] = SH[k], u = clamp((t - t0) / (t1 - t0));
+  let cam; puffs.reset(); WD.snowAt(t);
+  SM.userData.spot.intensity = 0; SM.userData.headlight.userData.glass.material.emissiveIntensity = 0;
+  PARTS.forEach(p => SM.userData.parts[p].visible = true); SM.userData.drive(t * .4); SM.userData.steer(0);
+  if (holder.parent !== scene) scene.add(holder); MK.root.visible = true;
+  hemi.intensity = 1.0; moon.intensity = .9; bulbL.intensity = 0; shedFill.intensity = 0;
+  const tags = [];
+  if (k === 0) { // turntable outside in the yard, headlight on
+    SM.position.set(2.6, 0, 3.2); SM.rotation.set(0, -.6 + u * Math.PI * 1.2, 0); MK.root.visible = false;
+    SM.userData.spot.intensity = 30; SM.userData.headlight.userData.glass.material.emissiveIntensity = 3;
+    cam = [V(2.6 + 4.0, 2.1, 3.2 + 3.6), V(2.6, .6, 3.2), 34];
+  } else if (k === 1) { // shed: bulb, bench, the old saw; he looks at it
+    hemi.intensity = .18; moon.intensity = 0; bulbL.intensity = 4.2 * (1 + .02 * Math.sin(t * 40)); shedFill.intensity = .9;
+    SM.position.copy(S(-.2, 0, 1.3)); SM.rotation.set(0, -1.2, 0); PARTS.forEach(p => SM.userData.parts[p].visible = ['frame', 'skis'].includes(p));
+    holder.position.copy(S(-1.15, 0, -.95)); holder.rotation.set(0, 1.9, 0); holder.updateMatrixWorld(true);
+    pose(MK, { lean: .2, blink: blinkAt(t), brow: .8, mouth: .05, grip: [.5, .2], arms: [[.05, .14, -.3, 0], [-.4, .14, -.9, 0]], head: [0, .35, 0] });
+    const saw = SHD.userData.benchSaw; handTo(MK, 1, saw.localToWorld(V(0, .3, -.05)), null, V(.3, -.5, -1)); lookAt(MK, saw.localToWorld(V(0, .1, .2)), .9);
+    footTo(MK, 0, holder.localToWorld(V(-.13, .09, .02)), V(0, 0, 1).applyQuaternion(holder.quaternion)); footTo(MK, 1, holder.localToWorld(V(.13, .09, .02)), V(0, 0, 1).applyQuaternion(holder.quaternion));
+    cam = [S(lerp(1.1, .8, smooth(0, 1, u)), 1.55, lerp(2.6, 2.2, smooth(0, 1, u))), S(-.8, 1.1, -1.1), 40];
+  } else if (k === 2) { // build-up in the shed: parts appear one after another, tagged
+    hemi.intensity = .18; moon.intensity = 0; bulbL.intensity = 4.2; shedFill.intensity = 1.2; MK.root.visible = false;
+    SM.position.copy(S(.2, 0, .2)); SM.rotation.set(0, -.75, 0);
+    const n = Math.floor((t - t0) / .62); PARTS.forEach((p, i) => SM.userData.parts[p].visible = i <= n);
+    TAGS.forEach(([p, txt, at], i) => { const ti = t0 + PARTS.indexOf(p) * .62; if (t >= ti && t < ti + 2.2) tags.push([txt, SM.localToWorld(V(...at)), ti, ti + 2.2, i % 2 ? -1 : 1]); });
+    cam = [S(lerp(1.8, 1.4, smooth(0, 1, u)), lerp(2.0, 1.8, u), lerp(4.4, 4.6, u)), S(.2, .45, .1), 38];
+  } else { // night ride along the yard: he sits, headlight cuts the dark, snow sprays off the track
+    const s = (t - t0) * 3.2, z = 4.6, x = -7 + s;
+    SM.position.set(x, 0, z); SM.rotation.set(0, Math.PI / 2, 0); SM.userData.drive(s); SM.userData.steer(Math.sin(t * 1.3) * .08);
+    SM.userData.spot.intensity = 40; SM.userData.headlight.userData.glass.material.emissiveIntensity = 3;
+    SM.updateMatrixWorld(true); seated(t);
+    puffs.emit(SM.localToWorld(V(0, .1, -1.2)), V(-2.2, 1.1, 0), t, 40, .7, .18, .6, 3, .75, 0xe8eeff, 2.6);
+    cam = [V(x + 3.2, 1.3, z + 4.2), V(x + .2, .75, z), 40];
+  }
+  camera.position.copy(cam[0]); camera.lookAt(cam[1]); camera.fov = cam[2]; camera.updateProjectionMatrix(); bokeh.uniforms.focus.value = cam[0].distanceTo(cam[1]);
+  scene.updateMatrixWorld(true); composer.render(); ctx.drawImage(renderer.domElement, 0, 0);
+  for (const [txt, p, a, b, side] of tags) { const v = p.clone().project(camera); drawTag(ctx, txt, (v.x * .5 + .5) * W, (-v.y * .5 + .5) * H, t, a, b, side); }
+  if (!window.NOUI) { ctx.font = '800 30px sans-serif'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#111'; ctx.lineWidth = 8; ctx.strokeText(label, 30, 66); ctx.fillText(label, 30, 66); }
+  return out.toDataURL('image/jpeg', .9);
+};
+window.DBG = () => ({ MK, SM, SHD, camera, scene });
+</script></body></html>
