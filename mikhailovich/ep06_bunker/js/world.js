@@ -7,7 +7,9 @@ import { addOutline } from './mikh3.js';
 
 export const CUT = 1.2;                                     // front face of the earth
 export const CELL = { x0: -1.7, x1: 1.7, y0: -2.78, y1: -.4, z0: -1.6, z1: CUT }; // cellar interior
-export const HATCH = { x: 1.0, z: -.45, w: .72, d: .72 };   // opening in the earth roof
+export const HATCH = { x: 1.0, z: CUT - .36, w: .72, d: .72 };   // opening in the earth roof, sliced by the cut so the shaft shows in section
+export const LADX0 = HATCH.x + HATCH.w / 2 - .06 - (-CELL.y0) * Math.tan(.2);   // ladder foot x; x at height y: ladX(y)
+export const ladX = y => LADX0 + (y - CELL.y0) * Math.tan(.2);
 export const SHADOW_LAYER = 1;                              // shadow-only blockers live here
 
 export function preloadWorld() {
@@ -278,15 +280,14 @@ export function buildWorld(scene) {
   const W = { cutFront: [], snowfall: null };
   // --- earth: snow surface with the hatch hole (z < CUT), the cut face, and the front ground used when not cutting
   const snowM = pbr('snow_02', .35, .35, { color: 0xeef2ff }); snowM.shadowSide = THREE.DoubleSide;
-  const sh = new THREE.Shape(); sh.moveTo(-30, -CUT); sh.lineTo(30, -CUT); sh.lineTo(30, 40); sh.lineTo(-30, 40); sh.closePath();
-  const hp = new THREE.Path(), hx0 = HATCH.x - HATCH.w / 2, hx1 = HATCH.x + HATCH.w / 2, hz0 = HATCH.z - HATCH.d / 2, hz1 = HATCH.z + HATCH.d / 2;
-  hp.moveTo(hx0, -hz1); hp.lineTo(hx0, -hz0); hp.lineTo(hx1, -hz0); hp.lineTo(hx1, -hz1); hp.closePath(); sh.holes.push(hp);
+  const hx0 = HATCH.x - HATCH.w / 2, hx1 = HATCH.x + HATCH.w / 2, hz0 = HATCH.z - HATCH.d / 2, hz1 = HATCH.z + HATCH.d / 2;
+  const sh = new THREE.Shape(); sh.moveTo(-30, -CUT); sh.lineTo(hx0, -CUT); sh.lineTo(hx0, -hz0); sh.lineTo(hx1, -hz0); sh.lineTo(hx1, -CUT); sh.lineTo(30, -CUT); sh.lineTo(30, 40); sh.lineTo(-30, 40); sh.closePath();
   const top = mesh(new THREE.ShapeGeometry(sh), snowM, 0, 0, 0, scene); top.rotation.x = -Math.PI / 2;
   // snow lip along the cut edge
-  const lip = mesh(new RoundedBoxGeometry(18, .07, .09, 2, .03), M(0xf0f4ff, { roughness: .9 }), 0, -.01, CUT - .04, scene);
+  for (const [a, b] of [[-9, hx0 - .1], [hx1 + .1, 9]]) mesh(new RoundedBoxGeometry(b - a, .07, .09, 2, .03), M(0xf0f4ff, { roughness: .9 }), (a + b) / 2, -.01, CUT - .04, scene);
   // cut face with the cellar opening (walls included)
-  const ef = new THREE.Shape(); ef.moveTo(-9, -6); ef.lineTo(9, -6); ef.lineTo(9, 0); ef.lineTo(-9, 0); ef.closePath();
-  const ch = new THREE.Path(); ch.moveTo(CELL.x0 - .13, CELL.y0 - .13); ch.lineTo(CELL.x0 - .13, CELL.y1 + .05); ch.lineTo(CELL.x1 + .13, CELL.y1 + .05); ch.lineTo(CELL.x1 + .13, CELL.y0 - .13); ch.closePath(); ef.holes.push(ch);
+  const ef = new THREE.Shape(), ox0 = CELL.x0 - .13, ox1 = CELL.x1 + .13, oy0 = CELL.y0 - .13, oy1 = CELL.y1 + .05;
+  [[-9, -6], [9, -6], [9, 0], [hx1 + .05, 0], [hx1 + .05, oy1], [ox1, oy1], [ox1, oy0], [ox0, oy0], [ox0, oy1], [hx0 - .05, oy1], [hx0 - .05, 0], [-9, 0]].forEach(([x, y], k) => k ? ef.lineTo(x, y) : ef.moveTo(x, y)); ef.closePath();
   const face = mesh(new THREE.ShapeGeometry(ef), earthTex(), 0, 0, CUT, scene); face.receiveShadow = true;
   // dark earth fill behind the face so nothing shows through the seams
   const fill = M(0x1c120b, { roughness: 1 });
@@ -313,19 +314,19 @@ export function buildWorld(scene) {
   // hatch shaft lining and frame on the surface
   const shaftM = pbr('weathered_planks', .4, .4, { color: 0x8a7a6a });
   const sy = (CELL.y1 + 0) / 2, shH = -CELL.y1 + .02;
-  mesh(box(HATCH.w + .1, shH, .05), shaftM, HATCH.x, sy, hz0 - .025, scene); mesh(box(HATCH.w + .1, shH, .05), shaftM, HATCH.x, sy, hz1 + .025, scene);
+  mesh(box(HATCH.w + .1, shH, .05), shaftM, HATCH.x, sy, hz0 - .025, scene);
   mesh(box(.05, shH, HATCH.d), shaftM, hx0 - .025, sy, HATCH.z, scene); mesh(box(.05, shH, HATCH.d), shaftM, hx1 + .025, sy, HATCH.z, scene);
   const frM = woodM('#5a4028', 31);
-  mesh(box(HATCH.w + .3, .1, .14), frM, HATCH.x, .05, hz0 - .07, scene); mesh(box(HATCH.w + .3, .1, .14), frM, HATCH.x, .05, hz1 + .07, scene);
-  mesh(box(.14, .1, HATCH.d), frM, hx0 - .07, .05, HATCH.z, scene); mesh(box(.14, .1, HATCH.d), frM, hx1 + .07, .05, HATCH.z, scene);
+  mesh(box(HATCH.w + .3, .1, .14), frM, HATCH.x, .05, hz0 - .07, scene);
+  mesh(box(.14, .1, HATCH.d - .01), frM, hx0 - .07, .05, HATCH.z - .005, scene); mesh(box(.14, .1, HATCH.d - .01), frM, hx1 + .07, .05, HATCH.z - .005, scene);
   // iron lid hinged on the back edge (rotation.x < 0 opens it)
   const lidPivot = new THREE.Group(); lidPivot.position.set(HATCH.x, .1, hz0 - .02); scene.add(lidPivot);
-  const lid = mesh(box(HATCH.w + .14, .035, HATCH.d + .1), pbr('rusty_metal_02', .5, .5, { color: 0x6f7a72 }), 0, .018, HATCH.d / 2 + .05, lidPivot);
+  const lid = mesh(box(HATCH.w + .14, .035, HATCH.d), pbr('rusty_metal_02', .5, .5, { color: 0x6f7a72 }), 0, .018, HATCH.d / 2, lidPivot);
   mesh(new THREE.TorusGeometry(.05, .01, 6, 14, Math.PI), M(0x3a3a3a, { metalness: .8, roughness: .4 }), 0, .04, HATCH.d * .85, lidPivot).rotation.x = 0;
-  const lidSnow = mesh(new RoundedBoxGeometry(HATCH.w + .1, .05, HATCH.d + .04, 2, .02), M(0xf2f5ff, { roughness: .9 }), 0, .055, HATCH.d / 2 + .05, lidPivot);
+  const lidSnow = mesh(new RoundedBoxGeometry(HATCH.w + .1, .05, HATCH.d - .04, 2, .02), M(0xf2f5ff, { roughness: .9 }), 0, .055, HATCH.d / 2, lidPivot);
   for (const x of [-.25, .25]) mesh(cyl(.02, .02, .08, 8), M(0x3a3a3a, { metalness: .8, roughness: .4 }), x, .02, 0, lidPivot).rotation.z = Math.PI / 2;
   addOutline(lidPivot, 1.8); W.lid = lidPivot;
-  const lad = makeLadder(3.2); lad.position.set(HATCH.x, CELL.y0, HATCH.z + .55); lad.rotation.x = -.2; scene.add(lad);
+  const ladG = new THREE.Group(); ladG.position.set(LADX0, CELL.y0, HATCH.z); ladG.rotation.z = -.2; scene.add(ladG); const lad = makeLadder(3.2); lad.rotation.y = Math.PI / 2; ladG.add(lad);   // leans on the right shaft wall: seen side-on in the cut
 
   // --- cellar dressing
   const shelfM = woodM('#9b7247', 41);
@@ -348,7 +349,7 @@ export function buildWorld(scene) {
   const crate2 = makeCrate(.62, .42, .34, 2); crate2.position.set(1.12, CELL.y0 + .35, CELL.z0 + .3); crate2.rotation.y = .06; scene.add(crate2);
   const sack = makeSack(); sack.position.set(.55, CELL.y0, CELL.z0 + .38); sack.rotation.y = .4; scene.add(sack);
   for (let i = 0; i < 6; i++) { const p = makePotato(900 + i); p.position.set(.8 + rnd(i) * .5, CELL.y0 + .03, CELL.z0 + .62 + rnd(i + 3) * .3); scene.add(p); } // a few spilled
-  const bucket = makeBucket(); bucket.position.set(1.42, CELL.y0, .55); scene.add(bucket);
+  const bucket = makeBucket(); bucket.position.set(1.42, CELL.y0, -.3); scene.add(bucket);
   const table = makeTable(); table.position.set(-1.3, CELL.y0, .25); table.rotation.y = Math.PI / 2; scene.add(table);
   const pot = makeEnamelPot(); pot.position.set(-1.32, CELL.y0 + .735, .45); pot.rotation.y = .5; scene.add(pot); W.pot = pot;
   const radio = makeRadio(); radio.position.set(-1.38, CELL.y0 + .735, .02); radio.rotation.y = Math.PI / 2 - .25; scene.add(radio); W.radio = radio;
@@ -356,8 +357,8 @@ export function buildWorld(scene) {
   const cal = makeCalendar(); cal.position.set(CELL.x0 + .005, CELL.y0 + 1.45, -.55); cal.rotation.y = Math.PI / 2; scene.add(cal);
   const nail = mesh(cyl(.006, .006, .03, 6), M(0x555555, { metalness: .8 }), CELL.x0 + .015, CELL.y0 + 1.67, -.55, scene); nail.rotation.z = Math.PI / 2;
   // hanging lantern = the cellar's light
-  const hook = mesh(cyl(.005, .005, .16, 5), M(0x555555, { metalness: .8, roughness: .4 }), -.6, CELL.y1 - .22, .25, scene);
-  const lan = makeLantern(); lan.position.set(-.6, CELL.y1 - .61, .25); scene.add(lan); W.cellarLantern = lan;
+  const hook = mesh(cyl(.005, .005, .16, 5), M(0x555555, { metalness: .8, roughness: .4 }), .95, CELL.y1 - .22, .05, scene);
+  const lan = makeLantern(); lan.position.set(.95, CELL.y1 - .61, .05); scene.add(lan); W.cellarLantern = lan;
   // condensation drops on the beams
   const dropM = new THREE.MeshStandardMaterial({ color: 0xb8c4cc, roughness: .2, metalness: .1, transparent: true, opacity: .45 });
   for (let i = 0; i < 18; i++) { const d = mesh(sph(.008 + rnd(i) * .006, 8), dropM, [-1.1, -.1, .45][i % 3] + (rnd(i + 1) - .5) * .08, CELL.y1 - .145, CELL.z0 + rnd(i + 2) * (CELL.z1 - CELL.z0 - .1), scene, false); d.scale.y = 1.4; }
@@ -381,7 +382,7 @@ export function buildWorld(scene) {
   // trodden path with footprints from the porch to the hatch
   const fpTex = canvasTex(64, 128, (c, w, h) => { const rg = c.createRadialGradient(w / 2, h * .35, 2, w / 2, h * .35, w * .45); rg.addColorStop(0, 'rgba(60,70,110,.55)'); rg.addColorStop(1, 'rgba(60,70,110,0)'); c.fillStyle = rg; c.beginPath(); c.ellipse(w / 2, h * .35, w * .4, h * .3, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(w / 2, h * .78, w * .3, h * .16, 0, 0, 7); c.fill(); }, true);
   const fpM = new THREE.MeshStandardMaterial({ map: fpTex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
-  const a = V(-.4, 0, -4.6), b = V(HATCH.x - .3, 0, HATCH.z + .55);
+  const a = V(-.4, 0, -4.6), b = V(HATCH.x - .5, 0, HATCH.z - .2);
   for (let i = 0; i < 16; i++) { const u = i / 15, p = a.clone().lerp(b, u), dir = b.clone().sub(a).normalize(), side = V(dir.z, 0, -dir.x).multiplyScalar(i % 2 ? .1 : -.1);
     const fp = mesh(new THREE.PlaneGeometry(.13, .27), fpM, p.x + side.x, .004, p.z + side.z, scene, false); fp.rotation.x = -Math.PI / 2; fp.rotation.z = Math.atan2(dir.x, dir.z) + Math.PI; }
   // stars + moon

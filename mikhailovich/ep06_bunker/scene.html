@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body><script type="module">
+// Episode 6 «Бункер». Deterministic: window.frame(t) renders time t and returns a JPEG data URL.
+// World content lives in worldG (world coords). Motions from motions.js run in their own frame at the scene origin:
+// for a motion shot worldG gets the inverse of the motion's stage transform, so the motion lands at the stage in the world.
+import * as THREE from 'three';
+import { V, preloadTex, clamp, lerp, smooth, rnd, mesh, sph, M, manager } from './js/util.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { makeMikh, pose, handTo, footTo, lookAt, gripQuat, blinkAt } from './js/mikh3.js';
+import { makeShovel, makeLog, makeBike, makeFridgeDoor } from './js/props.js';
+import { MOTIONS } from './js/motions.js';
+import { ladX, buildWorld, preloadWorld, makeLantern, makeBucket, CELL, HATCH, CUT, SHADOW_LAYER } from './js/world.js';
+import { makePipe, makeFilter, makePeriscope, makeBulb, makeBabka, makeFlowC, PIPE_A, PIPE_B, PERI } from './js/bunker.js';
+import { Puffs } from './js/fx.js';
+import { UI_W, UI_H, buildChunks, drawSubs, drawTag, drawDim, drawStamp } from './js/ui2.js';
+
+const W = UI_W, H = UI_H, END = 82.4; window.END = END;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(40, W / H, .03, 300);
+const composer = new EffectComposer(renderer); composer.setSize(W, H);
+const bokeh = new BokehPass(scene, camera, { focus: 4, aperture: .0015, maxblur: .005 });
+composer.addPass(new RenderPass(scene, camera)); composer.addPass(bokeh); composer.addPass(new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), .3, .35, .9)); composer.addPass(new OutputPass());
+const out = document.createElement('canvas'); out.width = W; out.height = H; const ctx = out.getContext('2d');
+
+preloadTex(['snow_02', 'weathered_planks', 'red_brick_03', 'brown_planks_05', 'blue_painted_planks', 'roof_07', 'weathered_plank_siding', 'green_rough_planks', 'bark_brown_02', 'rusty_metal_02']);
+preloadWorld();
+{ const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#0b1533'); gr.addColorStop(.5, '#22325f'); gr.addColorStop(.8, '#4d5284'); gr.addColorStop(1, '#6d6c98'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
+scene.fog = new THREE.Fog(0x36436e, 12, 45);
+
+// ---- world group + stage transform
+const worldG = new THREE.Group(); worldG.matrixAutoUpdate = false; scene.add(worldG);
+const Smat = new THREE.Matrix4(), Sinv = new THREE.Matrix4();
+function setStage(st) { if (!st) { Smat.identity(); Sinv.identity(); } else { Smat.compose(st.p, new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), st.ry), V(1, 1, 1)); Sinv.copy(Smat).invert(); }
+  worldG.matrix.copy(Sinv); worldG.matrixWorldNeedsUpdate = true; scene.updateMatrixWorld(true); }
+const W2S = v => v.clone().applyMatrix4(Sinv);
+const ST_DIG = { p: V(PIPE_A.x + .14, 0, PIPE_A.z - .66), ry: 0 };
+const ST_WIPE = { p: V(-.25, CELL.y0, .1), ry: 0 };
+const ST_BIKE = { p: V(.15, CELL.y0, -.5), ry: Math.PI / 2 };
+const ST_CARRY = { p: V(2.7, 0, .55), ry: 0 };
+
+// ---- lights (world)
+const hemi = new THREE.HemisphereLight(0x8fa6e0, 0x3a3f58, 1.0); worldG.add(hemi);
+const moon = new THREE.DirectionalLight(0xa9bcff, .9); moon.position.set(-6, 12, 5); moon.castShadow = true; moon.shadow.mapSize.set(4096, 4096);
+Object.assign(moon.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 }); moon.shadow.bias = -.0004; moon.shadow.camera.layers.enable(SHADOW_LAYER); worldG.add(moon, moon.target);
+const lampL = new THREE.PointLight(0xffa04a, 3.6, 7, 1.6); lampL.castShadow = true; lampL.shadow.mapSize.set(1024, 1024); lampL.shadow.bias = -.002; worldG.add(lampL);
+const fillL = new THREE.PointLight(0xffb878, 1.4, 5, 1.5); fillL.position.set(.3, CELL.y0 + 1.2, .7); worldG.add(fillL);
+const bulbL = new THREE.PointLight(0xffe0a0, 0, 7, 1.5); bulbL.castShadow = true; bulbL.shadow.mapSize.set(512, 512); bulbL.shadow.bias = -.002; worldG.add(bulbL);
+const handL = new THREE.PointLight(0xffa04a, 0, 5, 1.8); scene.add(handL);
+
+let MK, BB, holderW, holderM, babkaH, WD, lantern, P = {}, pipeA, pipeB, filter, peri, bulb, fdoor, fdoorPivot, flows = {}, puffs, chunks, babkaBucket;
+const BULB_P = V(.55, CELL.y1 - .05, -.5);
+let inited = false;
+manager.onLoad = async () => {
+  if (inited) return; inited = true;
+  { const ff = new FontFace('RC', 'url(fonts/rc800.woff2)', { weight: '800' }); await ff.load(); document.fonts.add(ff); }
+  chunks = buildChunks(await (await fetch('words.json')).json());
+  WD = buildWorld(worldG);
+  lampL.position.copy(WD.cellarLantern.localToWorld(WD.cellarLantern.userData.flame.clone()));
+  MK = makeMikh(); holderW = new THREE.Group(); worldG.add(holderW); holderM = new THREE.Group(); scene.add(holderM); holderM.add(MK.root);
+  // periscope height: eyepiece at Mikhalych's eye when he leans in
+  pose(MK, { lean: .12 }); MK.root.updateMatrixWorld(true); const eyeY = MK.head.localToWorld(V(0, .03, .28)).y;
+  PERI.y0 = CELL.y0 + eyeY - .065 - .05;
+  lantern = makeLantern(); scene.add(lantern);
+  pipeA = makePipe(PIPE_A); worldG.add(pipeA); pipeB = makePipe(PIPE_B, .05, true); worldG.add(pipeB);
+  filter = makeFilter(); filter.position.set(PIPE_A.x, PIPE_A.y1 - .2, PIPE_A.z); worldG.add(filter);
+  peri = makePeriscope(); worldG.add(peri);
+  bulb = makeBulb(); bulb.position.copy(BULB_P); worldG.add(bulb); bulbL.position.copy(BULB_P).add(V(0, -.12, 0));
+  // fridge door as the hatch: lying flat, hinge along x at the back edge, handle up (outside)
+  fdoorPivot = new THREE.Group(); fdoorPivot.position.set(HATCH.x - .85, .16, HATCH.z - HATCH.d / 2 - .07); worldG.add(fdoorPivot);
+  fdoor = makeFridgeDoor(); fdoor.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, 1), V(1, 0, 0), V(0, 1, 0))); fdoorPivot.add(fdoor);
+  // grandma with a bucket
+  BB = makeBabka(); babkaH = new THREE.Group(); babkaH.add(BB.root); worldG.add(babkaH); babkaBucket = makeBucket(); worldG.add(babkaBucket);
+  // motion props (scene origin frame)
+  P.shovel = makeShovel(); P.log = makeLog(); P.bike = makeBike(); P.door = makeFridgeDoor();
+  P.dirt = mesh(new THREE.CircleGeometry(.6, 24), M(0x3b2a1e, { roughness: 1 }), 0, .006, .7, scene); P.dirt.rotation.x = -Math.PI / 2; P.dirt.scale.y = .7;
+  P.clump = mesh(new THREE.DodecahedronGeometry(.09, 1), M(0x3b2a1e, { roughness: 1 }), 0, 0, 0, scene);
+  P.bits = []; for (let i = 0; i < 14; i++) P.bits.push(mesh(new THREE.DodecahedronGeometry(.02 + rnd(i) * .02, 0), M(0x3b2a1e, { roughness: 1 }), 0, 0, 0, scene));
+  P.bulb = new THREE.Object3D(); P.bulb.material = { emissiveIntensity: 0 }; P.bulbL = { position: V(0, 0, 0), intensity: 0 };
+  ['shovel', 'log', 'bike', 'door'].forEach(k => scene.add(P[k]));
+  // flows (world)
+  const C = pts => new THREE.CatmullRomCurve3(pts.map(p => V(...p)));
+  flows.cold = makeFlowC(C([[PIPE_A.x, 1.05, PIPE_A.z], [PIPE_A.x, -.5, PIPE_A.z], [PIPE_A.x, CELL.y0 + .2, PIPE_A.z], [-1.05, CELL.y0 + .08, -.35], [.2, CELL.y0 + .08, .25]]), 9, 0x4fc3ff, worldG, .16);
+  flows.warm = makeFlowC(C([[-.2, CELL.y0 + .3, .3], [.2, -1.5, -.1], [1.1, -.7, -.7], [PIPE_B.x, PIPE_B.y0 - .02, PIPE_B.z], [PIPE_B.x, .4, PIPE_B.z], [PIPE_B.x, 1.25, PIPE_B.z]]), 9, 0xff8a2a, worldG, .16);
+  flows.clean = makeFlowC(C([[PIPE_A.x + .35, .95, PIPE_A.z], [PIPE_A.x + .05, .62, PIPE_A.z + .05], [PIPE_A.x, .3, PIPE_A.z], [PIPE_A.x, -.9, PIPE_A.z]]), 6, 0x4fc3ff, worldG, .12);
+  flows.leak = [-.3, 0, .3].map(dx => makeFlowC(C([[HATCH.x + dx, .5, HATCH.z + .35], [HATCH.x + dx, .14, HATCH.z + .37], [HATCH.x + dx, -.3, HATCH.z + .3], [HATCH.x + dx * 1.4, -.8, HATCH.z + .4]]), 3, 0x4fc3ff, worldG, .11));
+  puffs = new Puffs(worldG, 160);
+  window.ready = true;
+};
+
+// ---------------- helpers ----------------
+const ease = (t, a, b) => smooth(0, 1, (t - a) / (b - a));
+function placeMK(x, y, z, ry) { holderW.add(MK.root); holderW.position.set(x, y, z); holderW.rotation.set(0, ry, 0); holderW.updateMatrixWorld(true); MK.root.position.set(0, 0, 0); MK.root.rotation.set(0, 0, 0); }
+function plantW(o0 = [-.13, .09, .02], o1 = [.13, .09, .02], h = holderW) { const f = V(0, 0, 1).applyQuaternion(h.getWorldQuaternion(new THREE.Quaternion())); footTo(MK, 0, h.localToWorld(V(...o0)), f); footTo(MK, 1, h.localToWorld(V(...o1)), f); }
+function holdLantern(i = 0) { const w = MK.arms[i].wr.localToWorld(V(0, -.09, .03)); lantern.position.copy(w).add(V(0, -.31, 0)); lantern.rotation.set(0, .3, 0); lantern.visible = true; handL.position.copy(lantern.localToWorld(lantern.userData.flame.clone())); handL.intensity = 2.4; }
+function sitPose(t, o = {}) { placeMK(-.72, CELL.y0, .55, o.ry || 0); pose(MK, { sit: 1, drop: -.39, lean: o.lean ?? .1, blink: blinkAt(t), brow: o.brow ?? .5, mouth: o.mouth || 0, arms: o.arms || [[.35, .2, -1.2, 0], [.35, .2, -1.2, 0]], head: o.head || [0, 0, 0], grip: [.4, .4] }); }
+function standPose(x, z, ry, t, o = {}) { placeMK(x, o.y ?? CELL.y0, z, ry); pose(MK, { lean: o.lean ?? .04, drop: o.drop || 0, blink: blinkAt(t), brow: o.brow ?? .5, mouth: o.mouth || 0, arms: o.arms || [[.05, .14, -.25, 0], [.05, .14, -.25, 0]], head: o.head || [0, 0, 0], grip: o.grip || [.3, .3], side: o.side || 0 }); plantW(); }
+function onLadder(yF, t, o = {}) { // on the ladder facing +x (profile to the cut camera), feet height yF
+  placeMK(ladX(yF + .9) - .34, yF, HATCH.z, Math.PI / 2);
+  pose(MK, { lean: o.lean ?? .12, blink: blinkAt(t), brow: o.brow ?? .5, mouth: o.mouth || 0, grip: [.9, .9], head: o.head || [0, 0, 0] });
+  const ph = o.ph || 0;
+  for (const i of [0, 1]) { const k = Math.max(0, Math.floor((yF - CELL.y0 - .25) / .3 + (i ? ph : ph + .5) % 1)); const ry = Math.max(CELL.y0 + .02, CELL.y0 + .25 + .3 * k - (k ? 0 : .25)) + .09; footTo(MK, i, V(ladX(ry) - .1, ry, HATCH.z + (i ? -.11 : .11)), V(1, .2, 0)); }
+}
+const handOnRails = (yF, ph) => { for (const i of [0, 1]) { const y = yF + 1.25 + ((i ? ph : ph + .5) % 1) * .18; handTo(MK, i, V(ladX(y) - .05, y, HATCH.z + (i ? -.2 : .2)), gripQuat(V(.2, 1, 0), V(1, 0, 0)), V(-.5, -.4, i ? -1 : 1)); } };
+// project a world point to the screen
+const SP = (p) => { const v = W2S(p).project(camera); return v.z > 1 ? [NaN, NaN] : [(v.x * .5 + .5) * W, (-v.y * .5 + .5) * H]; };
+function camSet(p, l, f) { camera.position.copy(W2S(p)); camera.lookAt(W2S(l)); camera.fov = f; camera.updateProjectionMatrix(); bokeh.uniforms.focus.value = p.distanceTo(l); }
+// keyframed camera: [[t, [p], [l], fov], ...] eased between keys
+function camKeys(t, K) { let i = 0; while (i < K.length - 2 && t >= K[i + 1][0]) i++; const [ta, pa, la, fa] = K[i], [tb, pb, lb, fb] = K[i + 1], u = smooth(0, 1, (t - ta) / (tb - ta));
+  return [V(...pa).lerp(V(...pb), u), V(...la).lerp(V(...lb), u), lerp(fa, fb, u)]; }
+function runMotion(name, lt, st) { setStage(st); holderM.add(MK.root); MK.root.position.set(0, 0, 0); MK.root.rotation.set(0, 0, 0); return MOTIONS[name](MK, P, lt, { pose, handTo, footTo, lookAt, gripQuat, blink: blinkAt(lt + 3) }); }
+function drawRay(pts, k) { // glowing light path through the periscope, drawn on progressively
+  const s = pts.map(SP); if (s.some(p => !isFinite(p[0]))) return; let L = 0; const seg = []; for (let i = 1; i < s.length; i++) { const d = Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]); seg.push(d); L += d; }
+  let left = L * k; ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [w, c] of [[16, 'rgba(255,210,31,.25)'], [7, 'rgba(255,225,90,.9)'], [3, '#fff8d0']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(...s[0]); let r = left;
+    for (let i = 1; i < s.length && r > 0; i++) { const f = Math.min(1, r / seg[i - 1]); ctx.lineTo(s[i - 1][0] + (s[i][0] - s[i - 1][0]) * f, s[i - 1][1] + (s[i][1] - s[i - 1][1]) * f); r -= seg[i - 1]; } ctx.stroke(); }
+  ctx.restore(); }
+
+// ---------------- timeline ----------------
+const TAGS = [ // [text, world point fn, t0, t1, side]
+  ['ПРОХЛАДНО +4°', () => V(CELL.x0 + .02, -1.2, -.4), 12.9, 14.15, 1],
+  ['ПРИТОК', () => V(PIPE_A.x, PIPE_A.y0 + .02, PIPE_A.z), 18.9, 25.8, 1],
+  ['ВЫТЯЖКА', () => V(PIPE_B.x, PIPE_B.y0, PIPE_B.z), 20.4, 25.8, -1],
+  ['ВАТА', () => filter.localToWorld(filter.userData.cotton.clone()), 30.3, 31.9, 1],
+  ['УГОЛЬ', () => filter.localToWorld(filter.userData.coal.clone()), 30.8, 31.9, -1],
+  ['ФИЛЬТР', () => filter.localToWorld(filter.userData.top.clone()), 32.7, 34.95, 1],
+  ['ДИНАМО', () => V(ST_BIKE.p.x - .5, CELL.y0 + .62, ST_BIKE.p.z - .05), 39.9, 41.05, 1],
+  ['10 МИН = 1 ЧАС', () => BULB_P.clone().add(V(0, -.13, 0)), 43.8, 46.15, -1],
+  ['ЩЕЛИ', () => V(HATCH.x + .25, .12, HATCH.z + .38), 57.2, 59.55, -1],
+  ['УПЛОТНИТЕЛЬ', () => V(HATCH.x + .3, .14, HATCH.z + .36), 63.4, 65.5, -1],
+  ['НИ ОДНОЙ ЩЕЛИ', () => V(HATCH.x + .3, .14, HATCH.z + .36), 65.6, 66.95, -1],
+  ['ОТКРЫВАЕТСЯ СНАРУЖИ', () => fdoor.localToWorld(fdoor.userData.handle.clone()), 72.6, 74.35, -1],
+];
+const DIMS = [
+  ['2,8 М', () => [V(CELL.x0 + .3, 0, CUT), V(CELL.x0 + .3, CELL.y0, CUT)], 11.8, 14.15],
+  ['Ø 10 СМ', () => [V(PIPE_A.x - .05, PIPE_A.y1 - .1, PIPE_A.z + .06), V(PIPE_A.x + .05, PIPE_A.y1 - .1, PIPE_A.z + .06)], 26.3, 28.4],
+  ['45°', () => [peri.localToWorld(V(0, peri.userData.top.y + .07, .1)), peri.localToWorld(V(0, peri.userData.top.y - .07, -.1))], 51.3, 53.25],
+];
+
+let F = {}; // per-frame state for overlays
+function shot(t) {
+  F = { cut: true, stamp: false, peri: false, ray: 0 };
+  // visibility / state defaults by story time
+  pipeA.position.y = PIPE_A.y0 + (t < 18.4 ? 9 : 1.1 * (1 - ease(t, 18.4, 18.95)));
+  pipeB.position.y = PIPE_B.y0 + (t < 19.9 ? 9 : 1.3 * (1 - ease(t, 19.9, 20.45)));
+  filter.visible = t >= 29.0; filter.position.y = PIPE_A.y1 - .2 + .45 * (1 - ease(t, 29.2, 30.0));
+  peri.visible = t >= 48.5; peri.position.y = PERI.y0 + 1.6 * (1 - ease(t, 48.5, 49.2));
+  bulb.visible = t >= 38.6; bulb.position.y = BULB_P.y + .4 * (1 - ease(t, 38.6, 39.1));
+  const lit = t < 42.5 ? 0 : ease(t, 42.5, 43.2); bulb.userData.glass.material.emissiveIntensity = 3 * lit; bulbL.intensity = 3.2 * lit * (1 + .03 * Math.sin(t * 31));
+  WD.lid.visible = t < 59.6; WD.lid.rotation.x = t < 3.2 ? -1.95 : t < 8.3 ? 0 : t < 55.4 ? -1.95 * ease(t, 8.3, 9.2) : 0;
+  fdoorPivot.visible = t >= 62.8; fdoorPivot.rotation.x = t < 64.3 ? -1.3 * (1 - ease(t, 62.9, 64.3)) : (t > 72.6 && t < 74.2 ? -.012 * Math.abs(Math.sin(t * 22)) : 0);
+  P.bike.visible = t >= 37.6; P.bike.position.copy(ST_BIKE.p); P.bike.rotation.set(0, ST_BIKE.ry, 0);
+  // cellar lantern: on, gasping out in the hook, relit when he comes down, out again at "Теперь темно"
+  let lamp = 1; if (t > 4.4 && t < 9.3) lamp = t < 5.75 ? 1 - .75 * ease(t, 4.4, 5.6) : 0; if (t >= 35.05) lamp = 1 - ease(t, 35.1, 35.5);
+  const fl = 1 + Math.sin(t * 13) * .04 + Math.sin(t * 7.3) * .05; lampL.intensity = 3.6 * lamp * fl; WD.cellarLantern.userData.flameMesh.visible = lamp > .05; WD.cellarLantern.userData.flameMesh.scale.set(lamp, 2.1 * lamp * fl, lamp);
+  fillL.intensity = 1.4 * Math.max(lamp, lit * .8) + .15 + (t > 35.4 && t < 43 ? .5 * ease(t, 35.6, 36.6) : 0);   // eyes adjust to the dark
+  lantern.visible = false; handL.intensity = 0; BB.root.visible = false; babkaBucket.visible = false;
+  Object.values(flows).flat().forEach(f => f.update(t, 0));
+  puffs.reset();
+  let cam;
+
+  if (t < 3.2) { // S0 hook: night dacha, crane down into the cut
+    setStage(null); placeMK(HATCH.x - .72, 0, HATCH.z + .1, 1.25);
+    pose(MK, { lean: .2, arms: [[-.35, .1, -.35, 0], [.05, .14, -.3, 0]], blink: blinkAt(t), brow: .7, grip: [.9, .3] }); lookAt(MK, V(HATCH.x, -1, HATCH.z), .9); plantW(); holdLantern(0);
+    cam = camKeys(t, [[0, [5.2, 3.9, 7.8], [-.4, .5, -2.4], 40], [1.5, [4.0, 3.0, 6.6], [0, .2, -1.4], 40], [3.2, [.5, -1.1, 6.0], [0, -1.45, -.5], 40]]);
+    F.cut = cam[0].y < 0;
+  } else if (t < 8.2) { // S1 inside: air runs out, lantern dies, darkness
+    setStage(null);
+    const gasp = ease(t, 4.5, 5.0) * (1 - ease(t, 5.9, 6.3)), grope = ease(t, 6.0, 6.5);
+    sitPose(t, { lean: .1 + gasp * .15, mouth: gasp * .7 + grope * .3, brow: .5 - gasp * 1.2, head: [Math.sin(t * 1.7) * .35 * grope, -.05 - gasp * .2, 0] });
+    if (gasp > .01) handTo(MK, 1, MK.torso.localToWorld(V(.05, .62, .3)), null, V(1, -.5, -.3));
+    if (grope > .01) for (const i of [0, 1]) handTo(MK, i, holderW.localToWorld(V((i ? .28 : -.28) + Math.sin(t * 2 + i) * .08, 1.0 + Math.sin(t * 2.6 + i * 2) * .08, .62)), null, V(i ? 1 : -1, -.4, -.2));
+    cam = camKeys(t, [[3.2, [.5, -1.35, 4.6], [-.55, -2.0, .3], 40], [8.2, [.35, -1.5, 3.9], [-.6, -2.05, .35], 38]]);
+  } else if (t < 9.3) { // S2a outside: lifts the iron lid
+    setStage(null); placeMK(HATCH.x - .72, 0, HATCH.z - .1, Math.PI / 2);
+    pose(MK, { lean: .35 - .2 * ease(t, 8.3, 9.2), drop: -.08, blink: blinkAt(t), brow: .9, mouth: .2, grip: [.3, .95], arms: [[-.2, .1, -.3, 0], [0, .14, -.3, 0]] }); plantW([-.15, .09, .05], [.15, .09, -.1]);
+    const hp = WD.lid.localToWorld(V(0, .05, HATCH.d * .85)); if (t < 9.0) handTo(MK, 0, hp, null, V(0, -.4, 1)); holdLantern(1); lookAt(MK, hp, .8);
+    cam = camKeys(t, [[8.2, [3.3, 2.0, 6.4], [.6, .75, .6], 40], [9.3, [3.2, 1.9, 6.1], [.6, .7, .6], 40]]); F.cut = false;
+  } else if (t < 11.6) { // S2b climbs down the ladder (cut view)
+    setStage(null); const u = ease(t, 9.3, 11.5), yF = lerp(.1, CELL.y0, u), ph = (yF - CELL.y0) / .3;
+    onLadder(yF, t, { ph: ph % 1, head: [0, .2, 0] }); handOnRails(yF, ph % 1);
+    cam = camKeys(t, [[9.3, [.4, -.1, 6.2], [.9, -.4, .6], 40], [11.6, [.35, -.9, 6.0], [.8, -1.35, .6], 40]]);
+  } else if (t < 14.1) { // S3a: deep, dry, cool — depth dimension
+    setStage(null); standPose(.55, .55, -.3, t, { head: [Math.sin(t * .9) * .5, -.15, 0] });
+    cam = camKeys(t, [[11.6, [.3, -.8, 6.2], [0, -1.35, -.6], 42], [14.1, [.25, -1.0, 5.5], [0, -1.4, -.6], 42]]);
+  } else if (t < 15.8) { // S3b: «но воздуха мало» — wipes his forehead
+    runMotion('wipe', t - 14.1 + .2, ST_WIPE);
+    cam = [V(.85, CELL.y0 + 1.8, 3.9), V(-.25, CELL.y0 + 1.45, .1), 34];
+  } else if (t < 18.4) { // S4a: digs outside for the intake pipe
+    const r = runMotion('dig', t - 15.8, ST_DIG); P.dirt.visible = true;
+    cam = [r.cam.p.clone().applyMatrix4(Smat), r.cam.l.clone().applyMatrix4(Smat), r.cam.fov]; F.cut = false;
+  } else if (t < 21.6) { // S4b: the two pipes go in
+    setStage(null); const lk = t < 19.9 ? V(PIPE_A.x, CELL.y0 + .3, PIPE_A.z) : V(PIPE_B.x, PIPE_B.y0, PIPE_B.z);
+    standPose(.75, .05, -.7, t, { brow: .7 }); lookAt(MK, lk, .9);
+    cam = camKeys(t, [[18.4, [.1, -1.05, 5.4], [0, -1.35, -.6], 44], [21.6, [.1, -.95, 5.9], [0, -1.3, -.6], 44]]);
+  } else if (t < 25.9) { // S5: airflow — cold in low, warm out high
+    setStage(null); standPose(.75, .05, -.7, t, { head: [Math.sin(t * .8) * .4, -.3, 0] });
+    flows.cold.update(t, ease(t, 21.6, 22.0)); flows.warm.update(t, ease(t, 23.5, 23.9));
+    cam = camKeys(t, [[21.6, [.2, -.75, 6.2], [0, -1.15, -.6], 44], [25.9, [.3, -.6, 6.6], [0, -1.05, -.6], 44]]);
+  } else if (t < 31.9) { // S6: dust outside, bucket filter goes on
+    setStage(null); const top = V(PIPE_A.x, PIPE_A.y1 + .05, PIPE_A.z);
+    if (t < 29.4) puffs.emit(V(PIPE_A.x + 1.5, .6, PIPE_A.z - .25), V(-3.0, .1, .1), t, 30, 2.0, .15, .45, 7, .6 * (1 - ease(t, 28.8, 29.4)), 0xc8a878, 1.4);
+    if (t >= 28.4) { const bt = filter.localToWorld(V(0, .14, 0)); standPose(PIPE_A.x + .44, PIPE_A.z - .04, -Math.PI / 2, t, { y: 0, lean: .2, brow: .8 });
+      if (t < 30.2) for (const i of [0, 1]) handTo(MK, i, bt.clone().add(V(0, 0, (i ? 1 : -1) * .16)), null, V(0, -.5, i ? 1 : -1));
+      lookAt(MK, bt, .9); }
+    cam = camKeys(t, [[25.9, [-.7, 1.05, 1.0], [PIPE_A.x, .55, PIPE_A.z], 38], [28.4, [PIPE_A.x - 1.0, 1.3, PIPE_A.z + 3.4], [PIPE_A.x + .25, .75, PIPE_A.z], 36], [29.9, [PIPE_A.x - .25, .74, PIPE_A.z + 1.4], [PIPE_A.x, .6, PIPE_A.z], 30], [31.9, [PIPE_A.x - .2, .72, PIPE_A.z + 1.25], [PIPE_A.x, .6, PIPE_A.z], 30]]); F.cut = false;
+  } else if (t < 35.0) { // S7: dust stops at the filter, clean air goes down (forced cut)
+    setStage(null); standPose(-.3, .4, 0, t, { head: [0, -.4, 0] });
+    puffs.emit(V(PIPE_A.x + 1.3, .62, PIPE_A.z), V(-1.2, .02, 0), t, 22, 1.4, .2, .25, 9, .8, 0xc8a878, 1.0);
+    flows.clean.update(t, ease(t, 32.0, 32.4), .5);
+    cam = camKeys(t, [[31.9, [-.55, -.05, 3.6], [-1.35, -.15, -1.0], 40], [35.0, [-.5, -.15, 3.9], [-1.35, -.3, -1.0], 40]]);
+  } else if (t < 41.1) { // S8/S9a: dark; bike drops in, he fixes the dynamo
+    setStage(null); P.bike.position.copy(ST_BIKE.p).add(V(0, 1.4 * (1 - ease(t, 37.6, 38.1)), 0)); P.bike.rotation.set(0, ST_BIKE.ry, 0); P.bike.userData.crank.rotation.x = 0; P.bike.updateMatrixWorld(true);
+    if (t < 38.6) standPose(-.25, .45, 0, t, { arms: [[.1, .45, -.3, 0], [.1, .45, -.3, 0]], head: [Math.sin(t * 1.4) * .4, 0, 0], brow: -.2 });
+    else { const dyn = V(ST_BIKE.p.x - .5, CELL.y0 + .62, ST_BIKE.p.z - .05); standPose(-.3, -1.02, 0, t, { lean: .55, drop: -.3, brow: .9, mouth: .1 }); handTo(MK, 1, dyn.clone().add(V(.02, .03, -.07)), null, V(1, -.3, -.3)); lookAt(MK, dyn, .9); }
+    cam = t < 38.6 ? camKeys(t, [[35.0, [.6, -1.25, 4.5], [-.1, -1.85, -.3], 40], [38.6, [.65, -1.3, 4.3], [-.05, -1.95, -.3], 40]]) : camKeys(t, [[38.6, [.6, -1.95, 4.6], [-.3, -1.85, -.6], 36], [41.1, [.55, -2.0, 4.3], [-.3, -1.9, -.6], 36]]);
+  } else if (t < 46.2) { // S9b: pedals, the bulb lights up
+    runMotion('pedal', t - 41.1, ST_BIKE); P.bike.visible = true;
+    cam = camKeys(t, [[41.1, [.45, -1.2, 4.8], [.05, -1.55, -.5], 40], [46.2, [.45, -1.1, 5.3], [.1, -1.45, -.6], 42]]);
+  } else if (t < 48.0) { // S10a: can't see outside — looks up at the ceiling
+    setStage(null); standPose(-.5, -.35, .2, t, { arms: [[.1, .5, -.4, 0], [.1, .5, -.4, 0]], head: [.2, -.55, 0], brow: .9 });
+    cam = camKeys(t, [[46.2, [.6, -2.1, 4.6], [-.5, -1.2, -.4], 40], [48.0, [.4, -2.1, 4.4], [-.6, -1.15, -.5], 40]]);
+  } else if (t < 53.3) { // S10b: the periscope, light path through two 45° mirrors
+    setStage(null); const lean = .12 * ease(t, 49.2, 49.8);
+    placeMK(PERI.x + .62, CELL.y0, PERI.z, -Math.PI / 2); pose(MK, { lean, blink: blinkAt(t) && t < 49.2, brow: .7, grip: [.9, .9] }); plantW();
+    if (t > 49.3) for (const i of [0, 1]) handTo(MK, i, peri.localToWorld(V((i ? -1 : 1) * .12, .08, .03)), gripQuat(V(1, 0, 0), V(0, -1, 0)), V(.3, -.5, i ? 1 : -1));
+    lookAt(MK, peri.localToWorld(peri.userData.eye.clone()), .8);
+    F.ray = ease(t, 50.0, 51.3);
+    cam = camKeys(t, [[48.0, [-.35, -.6, 5.0], [-.6, -.5, -.95], 34], [53.3, [-.3, -.5, 5.4], [-.6, -.45, -.95], 34]]);
+  } else if (t < 55.4) { // S10c: the view through the periscope
+    setStage(null); standPose(PERI.x + .62, PERI.z, -Math.PI / 2, t);
+    const top = peri.localToWorld(peri.userData.win.clone()); cam = [top.clone().add(V(0, 0, -.05)), V(-1.6, 1.2, -7.2), 52]; F.cut = false; F.peri = true;
+  } else if (t < 59.6) { // S11: an ordinary lid leaks cold through the gaps
+    setStage(null); standPose(.15, .55, Math.PI / 2, t, { head: [0, -.55, 0], brow: .8 });
+    flows.leak.forEach((f, i) => f.update(t + i * .3, ease(t, 57.2, 57.6), .45));
+    cam = camKeys(t, [[55.4, [.2, -.9, 5.9], [.55, -.85, .6], 40], [59.6, [.25, -.8, 5.5], [.6, -.8, .6], 40]]);
+  } else if (t < 62.8) { // S12a: carries the fridge door across the yard
+    const r = runMotion('carry', t - 59.6, ST_CARRY); P.log.visible = false; P.door.visible = true;
+    const sh = MK.arms[0].sh.getWorldPosition(new THREE.Vector3());
+    P.door.position.copy(sh).add(V(.75, .12, .05)); P.door.rotation.set(0, 0, Math.PI / 2); P.door.scale.setScalar(1); P.door.updateMatrixWorld(true);
+    const lx = ST_CARRY.p.x + (1.6 - .85 * (t - 59.6)) * .7;
+    cam = [V(lx + .8, 1.75, 4.7), V(lx, 1.25, ST_CARRY.p.z), 42]; F.cut = false;
+  } else if (t < 67.0) { // S12b: pulls the fridge door shut from inside — gasket seals
+    setStage(null); const yF = CELL.y0 + .85; onLadder(yF, t, { lean: -.15, head: [0, -.6, 0], brow: .8, mouth: .15 });
+    const a = fdoorPivot.rotation.x; if (t < 64.6) for (const i of [0, 1]) handTo(MK, i, fdoorPivot.localToWorld(V(HATCH.x - fdoorPivot.position.x + .12, -.06, HATCH.z - fdoorPivot.position.z + (i ? -.16 : .16))), null, V(-.5, -.3, i ? -1 : 1));
+    else handOnRails(yF, .25);
+    cam = camKeys(t, [[62.8, [.45, -.8, 5.6], [.9, -.85, .6], 40], [67.0, [.5, -.75, 5.8], [.9, -.8, .6], 40]]);
+  } else if (t < 71.8) { // S13: «Поздравляем!» — full section, everything installed
+    runMotion('pedal', t - 67.0 + 5, ST_BIKE); P.bike.visible = true; F.stamp = true;
+    cam = camKeys(t, [[67.0, [.2, -.95, 5.2], [0, -1.25, -.6], 42], [71.8, [.35, .1, 9.0], [-.05, -1.0, -1.8], 43]]);
+  } else if (t < 74.4) { // S14: the door only opens from outside
+    setStage(null); const yF = CELL.y0 + .85, sh = Math.sin(t * 24) * .015 * ease(t, 72.3, 72.6);
+    onLadder(yF, t, { lean: -.2, head: [0, -.6, 0], brow: -.8, mouth: .55 + .2 * Math.sin(t * 9) });
+    for (const i of [0, 1]) handTo(MK, i, V(HATCH.x + .12 + sh, .07, HATCH.z + (i ? -.16 : .16)), null, V(-.5, -.3, i ? -1 : 1));
+    cam = camKeys(t, [[71.8, [.5, -.8, 5.6], [.9, -.85, .6], 40], [74.4, [.5, -.7, 5.1], [.9, -.8, .6], 40]]);
+  } else { // S15: he waits; grandma heads to the cellar for potatoes
+    setStage(null); const look = ease(t, 77.0, 77.6) * (1 - ease(t, 79.5, 80.2));
+    sitPose(t, { lean: .25, arms: [[.55, .25, -1.5, 0], [.55, .25, -1.5, 0]], head: [0, -.55 * look + .1, 0], brow: .2 + look * .5, mouth: .05 });
+    const u = clamp((t - 74.6) / 6.2), from = V(-.4, 0, -4.9), to = V(HATCH.x - .15, 0, HATCH.z - 1.05), bp = from.clone().lerp(to, u);
+    BB.root.visible = true; babkaH.position.copy(bp); babkaH.rotation.set(0, Math.atan2(to.x - from.x, to.z - from.z), 0); babkaH.updateMatrixWorld(true);
+    const walking = u > 0 && u < 1, st = (t - 74.6) * 5.0;
+    pose(BB, { step: walking ? st : null, lean: .12, drop: walking ? Math.abs(Math.sin(st)) * .02 - .02 : 0, blink: blinkAt(t + 1), brow: .4, arms: [[0, .15, -.2, 0], [walking ? -Math.sin(st) * .35 : 0, .12, -.3, 0]], grip: [.9, .3] });
+    if (!walking) { const f = V(0, 0, 1).applyQuaternion(babkaH.quaternion); footTo(BB, 0, babkaH.localToWorld(V(-.13 * .88, .08, .02)), f); footTo(BB, 1, babkaH.localToWorld(V(.13 * .88, .08, .02)), f); }
+    const w = BB.arms[0].wr.localToWorld(V(0, -.08, .03)); babkaBucket.visible = true; babkaBucket.position.copy(w).add(V(0, -.36, 0)); babkaBucket.rotation.set(0, babkaH.rotation.y, 0);
+    cam = camKeys(t, [[74.4, [.25, -1.0, 5.2], [-.2, -1.6, -.2], 42], [77.5, [.35, -.5, 7.6], [-.15, -1.05, -1.2], 42], [82.4, [.45, .25, 9.6], [-.15, -.75, -2.2], 42]]);
+  }
+  return cam;
+}
+
+window.frame = (t) => {
+  P.shovel.visible = P.log.visible = P.door.visible = false; P.dirt.visible = P.clump.visible = false; P.bits.forEach(b => b.visible = false);
+  let [p, l, f] = shot(t); if (window.CAMOVR) [p, l, f] = [V(...window.CAMOVR[0]), V(...window.CAMOVR[1]), window.CAMOVR[2]];
+  camSet(p, l, f);
+  WD.setCut(F.cut || camera.position.y < W2S(V(0, 0, 0)).y);
+  WD.snowAt(t);
+  scene.updateMatrixWorld(true);
+  composer.render();
+  ctx.drawImage(renderer.domElement, 0, 0);
+  if (F.peri) { // periscope eyepiece: round view, crosshair
+    ctx.save(); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(W / 2, H * .42, 300, 0, Math.PI * 2, true); ctx.fill('evenodd');
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W / 2 - 120, H * .42); ctx.lineTo(W / 2 + 120, H * .42); ctx.moveTo(W / 2, H * .42 - 120); ctx.lineTo(W / 2, H * .42 + 120); ctx.stroke();
+    ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 18; ctx.beginPath(); ctx.arc(W / 2, H * .42, 300, 0, 7); ctx.stroke(); ctx.restore(); }
+  if (F.ray > 0) { const e = MK.head.localToWorld(V(0, .03, .3)); drawRay([V(-2.75, 1.6, -5.2), peri.localToWorld(peri.userData.top.clone()), peri.localToWorld(peri.userData.bottom.clone()), peri.localToWorld(peri.userData.eye.clone()), e], F.ray); }
+  TAGS.forEach(([txt, fn, t0, t1, side]) => { if (t >= t0 - .1 && t < t1) { const [x, y] = SP(fn()); drawTag(ctx, txt, x, y, t, t0, t1, side); } });
+  DIMS.forEach(([lab, fn, t0, t1]) => { if (t >= t0 && t < t1) { const [a, b] = fn(), [x0, y0] = SP(a), [x1, y1] = SP(b); drawDim(ctx, lab, x0, y0, x1, y1, t, t0, t1); } });
+  if (F.stamp) drawStamp(ctx, t, 67.15, 71.7);
+  drawSubs(ctx, chunks, t);
+  return out.toDataURL('image/jpeg', .9);
+};
+window.DBG = () => ({ MK, BB, WD, camera, scene, P });
+</script></body></html>
