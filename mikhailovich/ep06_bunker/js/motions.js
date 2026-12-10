@@ -74,7 +74,7 @@ export const MOTIONS = {
     plant(MK, api, V(-.22, .09, .12), V(.18, .09, -.06));
     api.lookAt(MK, V(-.18, 1.0, .8), .9);
     P.dust.forEach((d, i) => { const ph = (t * 1.7 + i / P.dust.length) % 1; d.visible = true; d.position.set(-.18 + (rnd(i) - .5) * .06, .95 - ph * .9, .78 + (rnd(i + 3) - .5) * .12); });
-    return { cam: { p: V(-2.9, 1.7, 3.4), l: V(0, 1.0, .5), fov: 40 }, label: 'ПИЛИТ' };
+    return { cam: { p: V(-2.5, 2.3, 3.1), l: V(-.1, 1.0, .55), fov: 40 }, label: 'ПИЛИТ' };
   },
   hammer(MK, P, t, api) {
     P.horse.visible = true; P.board.visible = true; P.nail.visible = true; P.hammer.visible = true;
@@ -93,7 +93,7 @@ export const MOTIONS = {
     api.handTo(MK, 1, nail.clone().add(V(.05, .04, -.02)), palmDown(V(-.6, 0, 1)), V(1, -.3, -.5));
     plant(MK, api, V(-.2, .09, .1), V(.17, .09, -.06));
     api.lookAt(MK, nail, .95);
-    return { cam: { p: V(2.7, 1.6, 3.5), l: V(0, 1.05, .5), fov: 40 }, label: 'ЗАБИВАЕТ ГВОЗДЬ' };
+    return { cam: { p: V(-2.4, 2.0, 3.3), l: V(-.05, 1.05, .55), fov: 40 }, label: 'ЗАБИВАЕТ ГВОЗДЬ' };
   },
   carry(MK, P, t, api) {
     P.log.visible = true; const st = t * 5.2;
@@ -115,7 +115,7 @@ export const MOTIONS = {
     MK.root.position.z = -.36; MK.root.updateMatrixWorld(true);
     for (const i of [0, 1]) { const s = MK.arms[i].s; api.handTo(MK, i, V(s * .26, 1.12, .44), api.gripQuat(V(1, 0, 0), V(0, -1, -.5)), V(s * 1, -.4, -.3)); }
     P.bike.userData.pedals.forEach((pd, i) => { const pw = pd.getWorldPosition(new THREE.Vector3()); api.footTo(MK, i === 0 ? 1 : 0, pw.add(V(0, .1, -.02)), V(MK.legs[0] ? 0 : 0, .3, 1)); });
-    const lit = clamp(t / 2.5); P.bulb.visible = true; P.bulb.position.set(.6, 1.45, .7); P.bulb.material.emissiveIntensity = 3 * lit; P.bulbL.position.copy(P.bulb.position); P.bulbL.intensity = 4 * lit;
+    const lit = clamp(t / 2.5); P.bulb.visible = true; P.bulb.position.set(.9, 1.55, 1.2); P.bulb.material.emissiveIntensity = 2 * lit; P.bulbL.position.copy(P.bulb.position); P.bulbL.intensity = 1.6 * lit;
     api.lookAt(MK, P.bulb.position, .7);
     return { cam: { p: V(3.8, 1.8, 2.2), l: V(0, 1.15, .1), fov: 40 }, label: 'КРУТИТ ПЕДАЛИ' };
   },
