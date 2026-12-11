@@ -361,6 +361,8 @@ window.frame = (t) => {
     X.userData.track.userData.cleats.forEach(c => { c.visible = true; c.scale.setScalar(1); }); X.userData.drive(0); X.userData.steer(0); X.userData.druzhba.position.copy(X.userData.D0); }
   SMn.visible = false;
   const saw = SHD.userData.benchSaw; saw.userData.bar.position.set(.12, .09, .17); saw.userData.bar.rotation.set(0, 0, 0); saw.userData.loop.visible = true;
+  saw.userData.engine.visible = true;
+  if (t >= 10.3) { saw.userData.engine.visible = false; saw.userData.loop.visible = false; saw.userData.bar.position.set(.17, .04, .62); saw.userData.bar.rotation.set(0, 0, -Math.PI / 2 * .9); }   // the motor is on the snowmobile now; only the bar stays on the bench
   if (holder.parent !== scene) scene.add(holder); holder.scale.setScalar(1); holder.rotation.set(0, 0, 0); MK.root.visible = true;
   bulbL.intensity = 0; shedFill.intensity = 0; weldL.intensity = 0; banyaL.intensity = 0; electrode.visible = false; knife.visible = false; deep.visible = false; nbH.visible = false;
   arrows.forEach(a => arrowOpacity(a, 0)); FB.visible = false; BAN.userData.pivot.rotation.set(0, 0, 0); BAN.userData.pivot.position.x = -BAN.userData.Wx / 2 - .06; BAN.userData.pivot.visible = true;
