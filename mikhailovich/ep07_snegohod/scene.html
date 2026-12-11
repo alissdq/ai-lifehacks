@@ -112,7 +112,7 @@ function drawCard(ctx, t, t0, t1) {   // "СКОРОСТЬ ↓  СИЛА ↑" ca
 }
 
 // ---------------- scene setup ----------------
-let FB, MK, NB, holder, nbH, WD, SM, SMn, SHD, VIL, BAN, deep, puffs, sparks, chunks, words, arrows = [], electrode;
+let knife, FB, MK, NB, holder, nbH, WD, SM, SMn, SHD, VIL, BAN, deep, puffs, sparks, chunks, words, arrows = [], electrode;
 let inited = false;
 manager.onLoad = async () => {
   if (inited) return; inited = true;
@@ -133,6 +133,7 @@ manager.onLoad = async () => {
   FB = new THREE.Group(); scene.add(FB); FB.userData.cleats = [];   // the cut belt lying flat on the floor, cleats screwed on one by one
   { const tex = SM.userData.track.userData.belt.material; mesh(box(2.6, .014, .52), tex, 0, .007, 0, FB);
     const wood = M(0x9a7048, { roughness: .8 }); for (let i = 0; i < 20; i++) { const c = mesh(box(.035, .04, .5), wood, -1.17 + i * .123, .034, 0, FB); FB.userData.cleats.push(c); } addOutline(FB); }
+  knife = new THREE.Group(); mesh(box(.03, .03, .11), M(0x3a2a1a), 0, 0, 0, knife); const bl = mesh(box(.012, .04, .16), M(0xe8ecf0, { metalness: .6, roughness: .25, emissive: 0x333333 }), 0, -.005, .11, knife); scene.add(knife); addOutline(knife);
   puffs = new Puffs(scene, 260); sparks = new Sparks(70);
   shedG.updateMatrixWorld(true); bulbL.position.copy(SHD.userData.bulb.localToWorld(SHD.userData.bulb.userData.light.clone())); shedFill.position.copy(SHED_P).add(V(.6, 1.1, 1.0));
   BAN.updateMatrixWorld(true); banyaL.position.copy(BAN.localToWorld(V(0, 1.1, 0)));
@@ -235,14 +236,18 @@ function shot(t) {
     tag('БОЛЬШАЯ', s2.getWorldPosition(new THREE.Vector3()), wt('большую'), 24.8, 1);
     if (t >= 24.9) F.card = [24.95, 27.6];
     cam = camLocal(SM, t, [[17.3, [2.2, .8, .7], [.3, .55, .35], 30], [19.8, [1.9, .75, .55], [.35, .5, .3], 30], [20.2, [2.6, .75, .3], [.35, .32, .3], 34], [27.7, [2.5, .72, .3], [.35, .32, .3], 34]]);
-  } else if (t < 31.6) { // S6 the conveyor belt off the roll: he pulls it out and cuts it
-    F.wide = 1.12;
-    shedLight(t); setSM(SM, S(.2, 0, -.2), -1.25); buildState(SM, t);
-    const roll = SHD.userData.beltRoll; stand(S(-1.1, 0, .45), -Math.PI / 2 + .35, t, { lean: .4, brow: .7, grip: [.9, .9] });
-    roll.updateMatrixWorld(true); for (const i of [0, 1]) handTo(MK, i, roll.localToWorld(V(.07, .58, (i ? -1 : 1) * .14)), null, V(MK.arms[i].s * .6, -.5, -.2));
-    lookAt(MK, roll.localToWorld(V(0, .4, 0)), .9);
-    tag('ЛЕНТА ТРАНСПОРТЁРА', roll.localToWorld(V(0, .6, 0)), wt('ленту') - .1, 31.5, 1);
-    cam = camKeys(t, [[27.7, [28.1, 2.2, 5.6], [28.5, .7, .3], 40], [31.6, [28.1, 2.1, 5.2], [28.5, .7, .3], 40]]);
+  } else if (t < 31.6) { // S6 the conveyor belt rolled out on the floor; he pulls it straight and cuts it with a knife
+    F.wide = 1.0; shedLight(t); F.fill = 2.0; setSM(SM, S(.2, 0, -.6), -1.25); buildState(SM, 29.9);
+    FB.visible = true; FB.position.copy(S(-.7, 0, 1.0)); FB.rotation.set(0, 0, 0); FB.updateMatrixWorld(true); FB.userData.cleats.forEach(c => c.visible = false);
+    const mp = FB.localToWorld(V(1.25 + .55, 0, -.05)); squat(mp, -Math.PI / 2, t, { lean: .5, brow: .8, head: [0, .2, 0] });
+    const cut = ease(t, 30.2, 31.3), pull = t < 30.1 ? Math.sin((t - 27.7) * 3) * .04 : 0;
+    handTo(MK, 0, FB.localToWorld(V(1.0 + pull, .03, .16)), null, V(0, -.5, .6));
+    if (t >= 30.0) { const kp = FB.localToWorld(V(1.22, .03, -.24 + .48 * cut)); knife.visible = true; knife.position.copy(kp).add(V(0, .05, 0)); knife.rotation.set(-.6, -.5, 0); knife.scale.setScalar(1.8); knife.updateMatrixWorld(true);
+      handTo(MK, 1, knife.localToWorld(V(0, .02, -.02)), null, V(0, -.5, -.6)); }
+    else handTo(MK, 1, FB.localToWorld(V(1.05 + pull, .03, -.16)), null, V(0, -.5, -.6));
+    lookAt(MK, FB.localToWorld(V(1.15, 0, 0)), .9);
+    tag('ЛЕНТА ТРАНСПОРТЁРА', FB.localToWorld(V(.6, .02, .1)), wt('ленту') - .1, 31.5, -1);
+    cam = camKeys(t, [[27.7, [29.3, 3.0, 5.6], [30.5, .3, .8], 40], [31.6, [29.35, 2.85, 5.2], [30.5, .3, .8], 40]]);
   } else if (t < 36.0) { // S7 the cut belt on the floor: wooden cleats screwed on one by one
     F.wide = 1.25;
     shedLight(t); setSM(SM, S(.2, 0, -.6), -1.25); buildState(SM, 29.9); FB.visible = true; FB.position.copy(S(.0, 0, 1.0)); FB.rotation.set(0, 0, 0); FB.updateMatrixWorld(true);
@@ -357,7 +362,7 @@ window.frame = (t) => {
   SMn.visible = false;
   const saw = SHD.userData.benchSaw; saw.userData.bar.position.set(.12, .09, .17); saw.userData.bar.rotation.set(0, 0, 0); saw.userData.loop.visible = true;
   if (holder.parent !== scene) scene.add(holder); holder.scale.setScalar(1); holder.rotation.set(0, 0, 0); MK.root.visible = true;
-  bulbL.intensity = 0; shedFill.intensity = 0; weldL.intensity = 0; banyaL.intensity = 0; electrode.visible = false; deep.visible = false; nbH.visible = false;
+  bulbL.intensity = 0; shedFill.intensity = 0; weldL.intensity = 0; banyaL.intensity = 0; electrode.visible = false; knife.visible = false; deep.visible = false; nbH.visible = false;
   arrows.forEach(a => arrowOpacity(a, 0)); FB.visible = false; BAN.userData.pivot.rotation.set(0, 0, 0); BAN.userData.pivot.position.x = -BAN.userData.Wx / 2 - .06; BAN.userData.pivot.visible = true;
   let [p, l, f] = shot(t);
   if (F.wide) { const k = F.wide; p = l.clone().add(p.clone().sub(l).multiplyScalar(k)); f = Math.min(f * 1.2, 50);   // shed shots: step back, wider lens
