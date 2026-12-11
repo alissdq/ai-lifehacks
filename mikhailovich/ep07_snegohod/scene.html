@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body><script type="module">
+// Episode 7 «Снегоход из бензопилы». Deterministic: window.frame(t) renders time t and returns a JPEG data URL.
+import * as THREE from 'three';
+import { V, preloadTex, clamp, lerp, smooth, easeOut, rnd, mesh, box, cyl, sph, M, pbr, manager } from './js/util.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { makeMikh, pose, handTo, footTo, lookAt, gripQuat, blinkAt, addOutline } from './js/mikh3.js';
+import { buildWorld, preloadWorld, SHADOW_LAYER } from './js/world.js';
+import { makeSnowmobile, buildShed, buildVillage } from './js/sled.js';
+import { Puffs, makeArrow, arrowOpacity } from './js/fx.js';
+import { UI_W, UI_H, SUB_FONT, buildChunks, drawSubs, drawTag, drawDim, drawStamp } from './js/ui2.js';
+
+const W = UI_W, H = UI_H, END = 74.4; window.END = END;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(40, W / H, .03, 300);
+const composer = new EffectComposer(renderer); composer.setSize(W, H);
+const bokeh = new BokehPass(scene, camera, { focus: 4, aperture: .0015, maxblur: .005 });
+composer.addPass(new RenderPass(scene, camera)); composer.addPass(bokeh); composer.addPass(new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), .3, .35, .9)); composer.addPass(new OutputPass());
+const out = document.createElement('canvas'); out.width = W; out.height = H; const ctx = out.getContext('2d');
+
+preloadTex(['snow_02', 'weathered_planks', 'red_brick_03', 'brown_planks_05', 'blue_painted_planks', 'roof_07', 'weathered_plank_siding', 'green_rough_planks', 'bark_brown_02', 'rusty_metal_02']);
+preloadWorld();
+{ const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#0b1533'); gr.addColorStop(.5, '#22325f'); gr.addColorStop(.8, '#4d5284'); gr.addColorStop(1, '#6d6c98'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
+scene.fog = new THREE.Fog(0x36436e, 12, 45);
+const hemi = new THREE.HemisphereLight(0x8fa6e0, 0x3a3f58, 1.0); scene.add(hemi);
+const moon = new THREE.DirectionalLight(0xa9bcff, .9); moon.castShadow = true; moon.shadow.mapSize.set(4096, 4096);
+Object.assign(moon.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 }); moon.shadow.bias = -.0004; moon.shadow.camera.layers.enable(SHADOW_LAYER); scene.add(moon, moon.target);
+
+const SHED_P = V(30, 0, 0), RIDE_Z = 30, BX = 14;   // shed origin, village street line, banya centre x
+const shedG = new THREE.Group(); shedG.position.copy(SHED_P); scene.add(shedG);
+const bulbL = new THREE.PointLight(0xffc27a, 4.2, 9, 1.4); bulbL.castShadow = true; bulbL.shadow.mapSize.set(1024, 1024); bulbL.shadow.bias = -.002; scene.add(bulbL);
+const shedFill = new THREE.PointLight(0xffb070, .9, 7, 1.5); scene.add(shedFill);
+const weldL = new THREE.PointLight(0xa8d0ff, 0, 5, 1.6); scene.add(weldL);
+const banyaL = new THREE.PointLight(0xffa860, 0, 5, 1.5); scene.add(banyaL);
+const camFill = new THREE.PointLight(0xffd0a0, 0, 6, 1.6); scene.add(camFill);
+const S = (x, y, z) => V(x, y, z).add(SHED_P);
+
+// ---------------- extra props ----------------
+class Sparks {   // welding sparks: short bright streaks flying out and falling
+  constructor(n = 70) { this.m = []; const mat = new THREE.MeshBasicMaterial({ color: 0xffd889, toneMapped: false });
+    for (let k = 0; k < n; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(.006, .006, .06), mat); s.visible = false; scene.add(s); this.m.push(s); } }
+  reset() { this.m.forEach(s => s.visible = false); }
+  emit(o, t, seed = 1) { const life = .5, n = this.m.length;
+    this.m.forEach((s, k) => { const ph = ((t / life) + k / n) % 1, cyc = Math.floor(t / life + k / n), q = seed * 31 + k * 7 + cyc * 13;
+      const v = V((rnd(q) - .5) * 2.2, .6 + rnd(q + 1) * 1.6, (rnd(q + 2) - .5) * 2.2), tt = ph * life;
+      const p = o.clone().addScaledVector(v, tt).add(V(0, -4.9 * tt * tt, 0)); s.position.copy(p); s.lookAt(p.clone().add(v.clone().add(V(0, -9.8 * tt, 0))));
+      s.visible = ph < .9; s.scale.z = 1 - ph; }); }
+}
+function makeBanya() {   // a log banya with a door on its -x side and a small lit window on +z
+  const g = new THREE.Group(), Wx = 2.6, Dz = 2.4, Hh = 2.1, r = .11;
+  const logM = pbr('bark_brown_02', 2, .3, { color: 0x8a6a4c }), endM = M(0xc9a27a, { roughness: .9 });
+  const nRows = Math.round(Hh / (2 * r * .9));
+  for (let i = 0; i < nRows; i++) { const y = r + i * 2 * r * .9;
+    for (const s of [-1, 1]) { const l = mesh(cyl(r, r, Dz + .3, 10), logM, 0, y, 0, g); l.rotation.x = Math.PI / 2; l.position.x = s * Wx / 2; }   // side walls along z
+    for (const s of [-1, 1]) {   // front/back walls along x; the -x... no: door wall is the x = -Wx/2 face, built above
+      const l = mesh(cyl(r, r, Wx + .3, 10), logM, 0, y + r * .9, s * Dz / 2, g); l.rotation.z = Math.PI / 2; } }
+  // door wall (x = -Wx/2) has an opening 1.1 wide, 1.75 high in the middle (z in [-.55,.55]): rebuild that wall as two log stacks + a lintel
+  g.children.filter(o => Math.abs(o.position.x + Wx / 2) < .01).forEach(o => o.visible = false);
+  for (let i = 0; i < nRows; i++) { const y = r + i * 2 * r * .9;
+    if (y > 1.75) { const l = mesh(cyl(r, r, Dz + .3, 10), logM, -Wx / 2, y, 0, g); l.rotation.x = Math.PI / 2; continue; }
+    for (const s of [-1, 1]) { const len = (Dz + .3) / 2 - .55; const l = mesh(cyl(r, r, len, 10), logM, -Wx / 2, y, s * (.55 + len / 2), g); l.rotation.x = Math.PI / 2; } }
+  mesh(box(.2, .12, 1.3), endM, -Wx / 2, 1.82, 0, g);   // lintel
+  // dark interior so the doorway reads as a hole, with a warm glow
+  const inner = mesh(box(Wx - .3, Hh, Dz - .3), new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 1, side: THREE.BackSide }), 0, Hh / 2, 0, g, false); inner.userData.noOutline = true;
+  // roof: gable along x, snow on it
+  const roofM = pbr('weathered_planks', 2, 1, { color: 0x6a5a4a }), snowM = pbr('snow_02', 2, 1, { color: 0xf2f5ff }), ang = .55, run = Dz / 2 + .35, L = run / Math.cos(ang), rise = (Dz / 2) * Math.tan(ang);
+  for (const s of [-1, 1]) { const rf = mesh(box(Wx + .6, .07, L), roofM, 0, Hh + .15 + rise / 2, s * (run / 2 - .17), g); rf.rotation.x = s * ang;
+    const sn = mesh(box(Wx + .64, .12, L * .96), snowM, 0, Hh + .24 + rise / 2, s * (run / 2 - .15), g); sn.rotation.x = s * ang;
+    const sh = new THREE.Shape(); sh.moveTo(-Dz / 2 - .1, 0); sh.lineTo(Dz / 2 + .1, 0); sh.lineTo(0, rise + .1); sh.closePath();
+    const gab = mesh(new THREE.ShapeGeometry(sh), pbr('weathered_plank_siding', .6, .4, { color: 0x9a8060 }), s * Wx / 2 + s * .12, Hh + .1, 0, g); gab.rotation.y = s * Math.PI / 2; }
+  // chimney pipe
+  mesh(cyl(.08, .08, 1.0, 12), M(0x2a2a2a, { metalness: .5, roughness: .6 }), .7, Hh + rise + .2, -.3, g);
+  // window on +z, warm
+  const win = mesh(new THREE.PlaneGeometry(.62, .46), new THREE.MeshStandardMaterial({ color: 0x331a08, emissive: 0xffa050, emissiveIntensity: 1.2 }), .35, 1.62, Dz / 2 + r + .02, g, false); win.userData.noOutline = true;
+  for (const [x, y, w, h] of [[.35, 1.88, .78, .08], [.35, 1.36, .78, .08], [-.04, 1.62, .08, .56], [.74, 1.62, .08, .56]]) mesh(box(w, h, .06), endM, x, y, Dz / 2 + r + .04, g);
+  // the door, hinged on its +z edge
+  const pivot = new THREE.Group(); pivot.position.set(-Wx / 2 - .06, 0, .52); g.add(pivot);
+  const door = mesh(box(.06, 1.72, 1.04), pbr('brown_planks_05', .6, 1.2), 0, .87, -.52, pivot); mesh(sph(.035, 10), M(0x2a2a2a), -.05, .95, -.9, pivot);
+  // firewood stack against the +z wall
+  for (let i = 0; i < 18; i++) { const l = mesh(cyl(.07, .07, .5, 8), M(0x9a7550), .25 + (i % 6) * .15, .08 + Math.floor(i / 6) * .14, Dz / 2 + .45, g); l.rotation.x = Math.PI / 2; }
+  addOutline(g);
+  g.userData = { pivot, door, Wx, Dz, win: V(.35, 1.62, Dz / 2 + r), chimney: V(.7, Hh + rise + .75, -.3) };
+  return g;
+}
+function makeDeepSnow() {   // deep snow along the street: a heightfield, low at the fences, half a metre deep on the street
+  const geo = new THREE.PlaneGeometry(80, 16, 1, 40), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const zw = 34 - p.getY(i); p.setZ(i, .5 * smooth(26.9, 28.8, zw) + .03 * Math.sin(p.getX(i) * .7 + zw)); }
+  geo.computeVertexNormals();
+  const m = mesh(geo, pbr('snow_02', 14, 3, { color: 0xeef2ff }), 0, 0, 34, scene); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; m.castShadow = false; m.userData.noOutline = true;
+  return m;
+}
+function drawCard(ctx, t, t0, t1) {   // "СКОРОСТЬ ↓  СИЛА ↑" card
+  const a = clamp((t - t0) / .25) * (1 - clamp((t - (t1 - .25)) / .25)); if (a <= 0) return;
+  const pop = 1 + .15 * (1 - easeOut((t - t0) / .3));
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, H * .2); ctx.scale(pop, pop);
+  ctx.fillStyle = 'rgba(14,24,48,.88)'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(-300, -70, 600, 140, 16); ctx.fill(); ctx.stroke();
+  ctx.font = `800 50px ${SUB_FONT}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  const arrow = (x, up, col) => { ctx.fillStyle = col; ctx.beginPath(); const s = up ? -1 : 1; ctx.moveTo(x - 9, -s * 20); ctx.lineTo(x + 9, -s * 20); ctx.lineTo(x + 9, s * 4); ctx.lineTo(x + 20, s * 4); ctx.lineTo(x, s * 26); ctx.lineTo(x - 20, s * 4); ctx.lineTo(x - 9, s * 4); ctx.closePath(); ctx.fill(); };
+  ctx.fillStyle = '#fff'; ctx.fillText('СКОРОСТЬ', -270, 2); arrow(-6, false, '#ff5a4a');
+  const k = clamp((t - t0 - .45) / .25); ctx.globalAlpha = a * k; ctx.fillStyle = '#fff'; ctx.fillText('СИЛА', 80, 2); arrow(240, true, '#5fe07a');
+  ctx.restore();
+}
+
+// ---------------- scene setup ----------------
+let FB, MK, NB, holder, nbH, WD, SM, SMn, SHD, VIL, BAN, deep, puffs, sparks, chunks, words, arrows = [], electrode;
+let inited = false;
+manager.onLoad = async () => {
+  if (inited) return; inited = true;
+  { const ff = new FontFace('RC', 'url(fonts/rc800.woff2)', { weight: '800' }); await ff.load(); document.fonts.add(ff); }
+  words = await (await fetch('words.json')).json(); chunks = buildChunks(words);
+  WD = buildWorld(scene); WD.setCut(false); WD.lid.rotation.x = 0;
+  SHD = buildShed(shedG); VIL = buildVillage(scene, RIDE_Z);
+  BAN = makeBanya(); BAN.position.set(BX, 0, RIDE_Z); scene.add(BAN);
+  deep = makeDeepSnow();
+  SM = makeSnowmobile({ w: .4 }); SM.scale.setScalar(1.3); scene.add(SM); SM.userData.w = .4;
+  SMn = makeSnowmobile({ w: .26 }); SMn.scale.setScalar(1.3); scene.add(SMn); SMn.userData.w = .26;
+  for (const X of [SM, SMn]) { X.userData.D0 = X.userData.druzhba.position.clone(); }
+  MK = makeMikh(); holder = new THREE.Group(); holder.add(MK.root); scene.add(holder);
+  NB = makeMikh({ bare: true }); NB.cap.visible = false; nbH = new THREE.Group(); nbH.add(NB.root); scene.add(nbH);
+  { const tw = M(0xf4f1ea, { roughness: .95 }); const tb = mesh(sph(.33, 20), tw, 0, .2, -.02, NB.head); tb.scale.set(1.02, .62, 1.05); const tk = mesh(sph(.12, 12), tw, .05, .4, -.05, NB.head); const tw2 = mesh(cyl(.3, .34, .42, 20), tw, 0, -.08, 0, NB.hips); }
+  electrode = new THREE.Group(); mesh(box(.04, .04, .16), M(0x1a1a1a), 0, 0, 0, electrode); mesh(cyl(.004, .004, .22, 6), M(0x777777), 0, 0, .18, electrode).rotation.x = Math.PI / 2; scene.add(electrode);
+  for (let i = 0; i < 3; i++) { const a = makeArrow(.5, .03); a.rotation.x = Math.PI; scene.add(a); arrows.push(a); }
+  FB = new THREE.Group(); scene.add(FB); FB.userData.cleats = [];   // the cut belt lying flat on the floor, cleats screwed on one by one
+  { const tex = SM.userData.track.userData.belt.material; mesh(box(2.6, .014, .52), tex, 0, .007, 0, FB);
+    const wood = M(0x9a7048, { roughness: .8 }); for (let i = 0; i < 20; i++) { const c = mesh(box(.035, .04, .5), wood, -1.17 + i * .123, .034, 0, FB); FB.userData.cleats.push(c); } addOutline(FB); }
+  puffs = new Puffs(scene, 260); sparks = new Sparks(70);
+  shedG.updateMatrixWorld(true); bulbL.position.copy(SHD.userData.bulb.localToWorld(SHD.userData.bulb.userData.light.clone())); shedFill.position.copy(SHED_P).add(V(.6, 1.1, 1.0));
+  BAN.updateMatrixWorld(true); banyaL.position.copy(BAN.localToWorld(V(0, 1.1, 0)));
+  window.ready = true;
+};
+
+// ---------------- helpers ----------------
+const ease = (t, a, b) => smooth(0, 1, (t - a) / (b - a));
+const faceTo = (p, q) => Math.atan2(q.x - p.x, q.z - p.z);
+const norm = s => s.toLowerCase().replace(/ё/g, 'е').replace(/[^а-я0-9]/g, '');
+const wt = (w, k = 0) => { const n = norm(w); const hits = words.filter(x => norm(x[0]).startsWith(n)); return hits[k] ? hits[k][1] : 0; };
+function camKeys(t, K) { let i = 0; while (i < K.length - 2 && t >= K[i + 1][0]) i++; const [ta, pa, la, fa] = K[i], [tb, pb, lb, fb] = K[i + 1], u = smooth(0, 1, (t - ta) / (tb - ta));
+  return [V(...pa).lerp(V(...pb), u), V(...la).lerp(V(...lb), u), lerp(fa, fb, u)]; }
+const L = (X, x, y, z) => X.localToWorld(V(x, y, z));   // snowmobile-local → world
+function camLocal(X, t, K) { const [p, l, f] = camKeys(t, K); return [X.localToWorld(p), X.localToWorld(l), f]; }
+function setSM(X, p, ry) { X.position.copy(p); X.rotation.set(0, ry, 0); X.updateMatrixWorld(true); }
+const PARTS = ['frame', 'track', 'rollers', 'tension', 'engine', 'drive', 'skis', 'steer', 'throttle', 'seat', 'tank', 'light'];
+// build state in the shed: [part, time it arrives]
+const ARRIVE = { frame: 10.2, engine: 10.6, tank: 13.2, seat: 15.0, drive: 20.0, track: 30.0, rollers: 38.9, tension: 40.8, skis: 42.9, steer: 44.6, throttle: 46.0, light: 57.9 };
+function buildState(X, t, fly = true) { PARTS.forEach(p => { const a = ARRIVE[p], g = X.userData.parts[p]; g.visible = t >= a; g.position.y = fly ? .9 * (1 - easeOut((t - a) / .5)) : 0; }); }
+function shedLight(t) { F.fill = true; hemi.intensity = .18; moon.intensity = 0; bulbL.intensity = 4.2 * (1 + .02 * Math.sin(t * 40)); shedFill.intensity = 1.1; }
+function streetLight(x) { hemi.intensity = 1.0; moon.intensity = .9; moon.position.set(x - 6, 12, RIDE_Z + 5); moon.target.position.set(x, 0, RIDE_Z); }
+function yardLight(x, z) { hemi.intensity = 1.0; moon.intensity = .9; moon.position.set(x - 6, 12, z + 5); moon.target.position.set(x, 0, z); }
+function placeMK(p, ry) { if (holder.parent !== scene) scene.add(holder); holder.scale.setScalar(1); holder.position.copy(p); holder.rotation.set(0, ry, 0); holder.updateMatrixWorld(true); MK.root.position.set(0, 0, 0); MK.root.rotation.set(0, 0, 0); }
+function plant(o0 = [-.13, .09, .02], o1 = [.13, .09, .02]) { const f = V(0, 0, 1).applyQuaternion(holder.quaternion); footTo(MK, 0, holder.localToWorld(V(...o0)), f); footTo(MK, 1, holder.localToWorld(V(...o1)), f); }
+function stand(p, ry, t, o = {}) { placeMK(p, ry); pose(MK, { lean: o.lean ?? .05, drop: o.drop || 0, blink: blinkAt(t), brow: o.brow ?? .5, mouth: o.mouth || 0, arms: o.arms || [[.05, .14, -.25, 0], [.05, .14, -.25, 0]], head: o.head || [0, 0, 0], grip: o.grip || [.3, .3] }); plant(); }
+function squat(p, ry, t, o = {}) { placeMK(p, ry); pose(MK, { sit: .85, drop: -.42, lean: o.lean ?? .45, blink: blinkAt(t), brow: o.brow ?? .7, mouth: o.mouth || 0, arms: o.arms || [[.3, .2, -.9, 0], [.3, .2, -.9, 0]], head: o.head || [0, 0, 0], grip: o.grip || [.6, .6] });
+  plant([-.2, .09, .3], [.2, .09, .25]); }
+function seated(X, t, o = {}) {   // on the seat, hands on the grips, feet on the footboards
+  holder.position.set(0, 0, 0); holder.rotation.set(0, 0, 0); holder.scale.setScalar(1 / X.scale.x); X.add(holder); X.updateMatrixWorld(true);
+  const seatW = X.localToWorld(X.userData.seat.clone());
+  pose(MK, { sit: 1, drop: seatW.y - X.position.y - .55, lean: o.lean ?? .32, blink: blinkAt(t), brow: o.brow ?? .85, mouth: o.mouth ?? .1, grip: [.9, .9], head: o.head || [0, -.1, 0] });
+  MK.root.position.z = (X.userData.seat.z - .02) * X.scale.x; MK.root.updateMatrixWorld(true);
+  const q = X.getWorldQuaternion(new THREE.Quaternion());
+  if (!o.noHands) for (const i of [0, 1]) { const s = MK.arms[i].s, gp = X.userData.grips[s > 0 ? 1 : 0];
+    handTo(MK, i, X.localToWorld(gp.clone()), gripQuat(V(1, 0, 0).applyQuaternion(q), V(0, -1, -.4).applyQuaternion(q)), V(s, -.5, -.4).applyQuaternion(q)); }
+  const fx = X.userData.w / 2 + .15;
+  for (const i of [0, 1]) { const sx = Math.sign(MK.legs[i].hp.position.x) || (i ? 1 : -1); footTo(MK, i, X.localToWorld(V(sx * fx, .5, .3)), V(0, .3, 1).applyQuaternion(q)); }
+}
+function shake(X, t, amp) { const D = X.userData.druzhba; D.position.copy(X.userData.D0).add(V(Math.sin(t * 97) * amp, Math.sin(t * 83 + 1) * amp, 0)); }
+function exhaust(X, t, n = 14, op = .5) { const D = X.userData.druzhba; puffs.emit(D.localToWorld(V(.26, .16, .06)), V(.6, .5, -.3).applyQuaternion(X.quaternion), t, n, .9, .1, .25, 11, op, 0x9aa0aa, 2.6); }
+function spray(X, t, op = .7) { puffs.emit(L(X, 0, .1, -1.2), V(0, 1.0, -2.2).applyQuaternion(X.quaternion), t, 40, .7, .18, .6, 3, op, 0xe8eeff, 2.6); }
+
+// ---------------- timeline ----------------
+const TAGS = [];   // filled per frame: [text, worldPoint, t0, t1, side]
+let F = {};
+function shot(t) {
+  F = { tags: [], dims: [], card: null, stamp: false };
+  const tag = (txt, p, t0, t1, side = 1) => { if (t >= t0 - .05 && t < t1) F.tags.push([txt, p, t0, t1, side]); };
+  let cam;
+  if (t < 4.2) { // S0 hook: the finished snowmobile roars down the village street toward the camera, headlight on
+    const x = -12 + 3.2 * t; streetLight(x); setSM(SM, V(x, 0, RIDE_Z), Math.PI / 2); SM.userData.drive(3.2 * t); SM.userData.steer(Math.sin(t * 1.4) * .07);
+    SM.userData.spot.intensity = 40; SM.userData.headlight.userData.glass.material.emissiveIntensity = 3; seated(SM, t); spray(SM, t); shake(SM, t, .004);
+    VIL.userData.chimneys.forEach((c, i) => puffs.emit(c, V(.6, 2.2, .2), t, 5, 3.5, .5, .6, 50 + i, .35, 0xc8cee0, 2.4));
+    cam = camKeys(t, [[0, [3.2, .75, RIDE_Z + 2.6], [-8, .9, RIDE_Z], 38], [4.2, [3.4, .9, RIDE_Z + 2.9], [-.5, .9, RIDE_Z], 40]]);
+  } else if (t < 7.3) { // S1 no track: frame on skis, engine screaming, it doesn't move
+    yardLight(2.6, 3.2); setSM(SM, V(2.6, 0, 3.2), -.6);
+    ['track', 'rollers', 'tension', 'drive', 'light'].forEach(p => SM.userData.parts[p].visible = false);
+    shake(SM, t, .012); SM.position.x += Math.sin(t * 61) * .006; SM.updateMatrixWorld(true);
+    seated(SM, t, { brow: -.3 + .3 * Math.sin(t * 3), mouth: .35, lean: .4 + Math.sin(t * 40) * .01 }); exhaust(SM, t, 18, .6);
+    puffs.emit(L(SM, 0, .05, .3), V(0, .4, 0), t, 10, .6, .12, 1.2, 21, .35, 0xe8eeff, 2.0);   // snow dust shaken up
+    tag('БЕЗ ГУСЕНИЦЫ', L(SM, -.1, .15, -.4), wt('без') - .1, 7.2, -1);
+    cam = camKeys(t, [[4.2, [1.6, 1.9, 9.2], [2.4, .8, 3.2], 38], [7.3, [1.7, 1.8, 8.6], [2.4, .8, 3.2], 38]]);
+  } else if (t < 10.3) { // S2 shed bench: takes the bar off the old «Дружба»
+    shedLight(t); setSM(SM, S(.1, 0, -.1), .45); buildState(SM, t);
+    const saw = SHD.userData.benchSaw, bar = saw.userData.bar, u = ease(t, 8.3, 9.3);
+    bar.position.set(.12 + .05 * u, .09 - .05 * u, .17 + .45 * u); bar.rotation.set(0, 0, -u * Math.PI / 2 * .9); saw.userData.loop.visible = t < 9.6;
+    stand(S(-.15, 0, -.82), Math.PI + .55, t, { lean: .25, brow: .8, mouth: .05, grip: [.6, .8] });
+    saw.updateMatrixWorld(true); handTo(MK, 1, saw.localToWorld(V(0, .3, -.05)), null, V(.3, -.5, -1));
+    handTo(MK, 0, bar.localToWorld(V(0, .06, .3)), null, V(-.4, -.6, -1)); lookAt(MK, saw.localToWorld(V(0, .1, .3)), .9);
+    tag('«ДРУЖБА»', saw.localToWorld(V(0, .25, 0)), wt('дружбы') - .2, 10.2, 1);
+    cam = camKeys(t, [[7.3, [27.95, 2.1, 3.6], [29.45, 1.0, -1.2], 38], [10.3, [28.1, 2.05, 3.2], [29.45, 1.0, -1.2], 36]]);
+  } else if (t < 12.9) { // S3 the engine goes on the pipe frame; he welds it, sparks
+    shedLight(t); setSM(SM, S(.1, 0, -.1), .45); buildState(SM, t);
+    const wp = L(SM, .3, .44, .18);
+    squat(L(SM, 1.0, 0, .1), -Math.PI / 2 + .45, t, { lean: .5, brow: .9, head: [0, .3, 0] });
+    if (t > 11.0) { const tip = wp.clone().add(V(.06, .05, .05)); electrode.visible = true; electrode.position.copy(tip).add(V(.12, .06, .1)); electrode.lookAt(tip);
+      handTo(MK, 1, electrode.position.clone().add(V(.04, .03, .04)), null, V(.4, -.5, -.6)); sparks.emit(wp, t, 4);
+      weldL.position.copy(wp).add(V(0, .1, 0)); weldL.intensity = 2.6 + 1.5 * Math.sin(t * 57) + 1 * Math.sin(t * 131); }
+    handTo(MK, 0, L(SM, .27, .47, -.15), null, V(-.5, -.5, -.6)); lookAt(MK, wp, .9);
+    tag('РАМА ИЗ ТРУБ', L(SM, -.27, .42, -.6), wt('раму') - .1, 12.8, -1);
+    cam = camLocal(SM, t, [[10.3, [.2, 1.75, 3.9], [.7, .45, 0], 40], [12.9, [.25, 1.65, 3.6], [.7, .45, 0], 40]]);
+  } else if (t < 17.3) { // S4 tank from a jerrycan, seat from a Zhiguli
+    shedLight(t); setSM(SM, S(.1, 0, -.1), .45); buildState(SM, t);
+    const look = t < 14.9 ? L(SM, 0, .6, -.98) : L(SM, 0, .7, -.35);
+    stand(L(SM, -1.05, 0, -.4), .45 + Math.PI / 2, t, { lean: .15, brow: .6, arms: [[.1, .25, -.6, 0], [.1, .25, -.6, 0]] }); lookAt(MK, look, .9);
+    tag('БАК-КАНИСТРА', L(SM, .1, .9, -1.0), wt('бак') + .1, 17.2, 1);
+    tag('СИДЕНЬЕ «ЖИГУЛИ»', L(SM, .15, .78, -.3), wt('сиденье'), 17.2, 1);
+    cam = camKeys(t, [[12.9, [31.7, 2.3, 3.3], [30.0, .5, -.4], 40], [17.3, [31.4, 2.2, 3.7], [30.0, .5, -.4], 40]]);
+  } else if (t < 27.7) { // S5 the drive: engine too fast → bicycle sprockets → slower, stronger
+    shedLight(t); setSM(SM, S(.2, 0, -.2), -1.25); buildState(SM, t);
+    const fast = t < 19.9; shake(SM, t, fast ? .006 : .003);
+    if (fast) { exhaust(SM, t, 10, .45); const o = SM.userData.druzhba.userData.out; o.rotation.x = t * 60; }
+    if (t >= 19.9) SM.userData.drive((t - 19.9) * (t > 25 ? 1.2 : .5));
+    const [s1, s2] = SM.userData.sprockets;
+    tag('ОЧЕНЬ БЫСТРО', SM.userData.druzhba.localToWorld(V(.19, .07, .14)), wt('крутится') - .1, 19.6, 1);
+    tag('МАЛЕНЬКАЯ', s1.getWorldPosition(new THREE.Vector3()), wt('маленькую'), 24.8, -1);
+    tag('БОЛЬШАЯ', s2.getWorldPosition(new THREE.Vector3()), wt('большую'), 24.8, 1);
+    if (t >= 24.9) F.card = [24.95, 27.6];
+    cam = camLocal(SM, t, [[17.3, [2.2, .8, .7], [.3, .55, .35], 30], [19.8, [1.9, .75, .55], [.35, .5, .3], 30], [20.2, [2.6, .75, .3], [.35, .32, .3], 34], [27.7, [2.5, .72, .3], [.35, .32, .3], 34]]);
+  } else if (t < 31.6) { // S6 the conveyor belt off the roll: he pulls it out and cuts it
+    shedLight(t); setSM(SM, S(.2, 0, -.2), -1.25); buildState(SM, t);
+    const roll = SHD.userData.beltRoll; stand(S(-1.1, 0, .45), -Math.PI / 2 - .25, t, { lean: .4, brow: .7, grip: [.9, .9] });
+    roll.updateMatrixWorld(true); for (const i of [0, 1]) handTo(MK, i, roll.localToWorld(V(.07, .58, (i ? -1 : 1) * .14)), null, V(MK.arms[i].s * .6, -.5, -.2));
+    lookAt(MK, roll.localToWorld(V(0, .4, 0)), .9);
+    tag('ЛЕНТА ТРАНСПОРТЁРА', roll.localToWorld(V(0, .6, 0)), wt('ленту') - .1, 31.5, 1);
+    cam = camKeys(t, [[27.7, [29.0, 1.9, 4.9], [28.6, .85, .3], 40], [31.6, [29.0, 1.85, 4.5], [28.6, .8, .3], 40]]);
+  } else if (t < 36.0) { // S7 the cut belt on the floor: wooden cleats screwed on one by one
+    shedLight(t); setSM(SM, S(.2, 0, -.6), -1.25); buildState(SM, 29.9); FB.visible = true; FB.position.copy(S(.0, 0, 1.0)); FB.rotation.set(0, 0, 0); FB.updateMatrixWorld(true);
+    const cl = FB.userData.cleats, prog = clamp((t - 31.7) / 3.9) * cl.length, n = Math.floor(prog) + 1;
+    cl.forEach((c, i) => { c.visible = i < n; c.position.y = .034 + (i === n - 1 ? .12 * (1 - easeOut((prog % 1) / .35)) : 0); });
+    const cur = cl[Math.min(n - 1, cl.length - 1)], cp = FB.localToWorld(cur.position.clone().setY(.06));
+    const mp = FB.localToWorld(V(cur.position.x + .1, 0, -.62)); squat(mp, 0, t, { lean: .5, brow: .8, head: [0, .3, 0] });
+    handTo(MK, 0, FB.localToWorld(V(cur.position.x - .02, .06, -.18)), null, V(-.6, -.5, 0)); handTo(MK, 1, cp.clone().add(V(.02, .08 + Math.abs(Math.sin(t * 9)) * .02, .1)), null, V(.6, -.5, 0)); lookAt(MK, cp, .9);
+    tag('ДЕРЕВЯННЫЕ БРУСКИ', FB.localToWorld(V(-.9, .06, .2)), wt('прикручивает'), wt('цеплялись') - .05, -1);
+    tag('ЦЕПЛЯЮТСЯ ЗА СНЕГ', FB.localToWorld(V(.5, .06, .25)), wt('цеплялись'), 35.9, 1);
+    cam = camKeys(t, [[31.6, [30.6, 2.7, 4.5], [30.0, .3, .6], 40], [36.0, [30.6, 2.6, 4.3], [30.0, .3, .6], 40]]);
+  } else if (t < 38.5) { // S8 first turn in the yard: the belt jumps off, he flies into the drift
+    yardLight(1, 5); const u = clamp((t - 36.0) / 2.5), ang = u * 1.2, R = 3.0, cen = V(-1.2, 0, 6.2 - R);
+    const pos = cen.clone().add(V(Math.sin(ang) * R, 0, Math.cos(ang) * R)), slip = ease(t, 37.0, 37.5);
+    const stop = ease(t, 37.0, 37.8);
+    setSM(SM, pos, Math.PI / 2 + ang - .3 * stop); ['rollers', 'tension', 'light'].forEach(p => SM.userData.parts[p].visible = false);
+    SM.userData.drive((t - 36) * 3 * (1 - stop * .7)); SM.userData.steer(-.35);
+    const tr = SM.userData.parts.track; tr.position.set(slip * .5, -slip * .08, -slip * .1); tr.rotation.set(0, slip * .25, slip * .5);
+    if (t < 37.2) { seated(SM, t, { brow: .3, mouth: .2 }); spray(SM, t, .5); }
+    else { const k = ease(t, 37.2, 37.75), start = L(SM, 0, .9, -.3), land = L(SM, -2.1, 0, .2);
+      placeMK(start.clone().lerp(land, k).add(V(0, Math.sin(k * Math.PI) * .8 - k * .05, 0)), SM.rotation.y - Math.PI / 2);
+      holder.rotation.z = 0; holder.rotateOnAxis(V(0, 0, 1), k * 1.45); holder.updateMatrixWorld(true);
+      pose(MK, { sit: .5, lean: -.2, blink: false, brow: -.8, mouth: .7, arms: [[-2.2, .6, -.3, 0], [-2.0, .7, -.5, 0]], head: [0, .2, 0], grip: [.1, .1] });
+      puffs.burst(land.clone().add(V(0, .3, 0)), t, 37.7, 30, 1.0, .35, 1.6, 8, .85, 0xf0f4ff, .9); }
+    exhaust(SM, t, 10, .4);
+    tag('ЛЕНТА СЛЕТЕЛА', L(SM, .3, .1, -.3), wt('слетает') - .05, 38.4, 1);
+    cam = camKeys(t, [[36.0, [3.8, 2.4, 11.8], [.2, .5, 5.3], 40], [38.5, [3.6, 2.3, 11.3], [.4, .5, 5.0], 40]]);
+  } else if (t < 42.6) { // S9 wheelbarrow rollers + tension bolt
+    shedLight(t); F.fill = 2.0; setSM(SM, S(.2, 0, -.2), -1.25); buildState(SM, t);
+    tag('КАТКИ ОТ ТАЧКИ', L(SM, .2, .12, -.55), wt('катки'), 40.5, -1);
+    if (t > 40.5) { setSM(SM, S(-.6, 0, -.3), -Math.PI / 2); const mp = L(SM, .4, 0, -1.65); mp.y = 0; squat(mp, faceTo(mp, L(SM, .3, 0, -.85)), t, { lean: .4, brow: .8, head: [0, .25, 0] });
+      const bolt = L(SM, .3, .2, -.76); handTo(MK, 1, bolt, null, V(.5, -.5, -.4)); handTo(MK, 0, L(SM, .3, .25, -.95), null, V(-.5, -.5, -.4)); lookAt(MK, bolt, .9);
+      tag('НАТЯЖНОЙ БОЛТ', L(SM, .3, .2, -.85), wt('натягивает'), 42.5, 1); }
+    cam = t < 40.5 ? camLocal(SM, t, [[38.5, [2.2, .55, -.3], [0, .13, -.35], 38], [40.5, [2.2, .5, -.1], [0, .13, -.35], 38]])
+      : camKeys(t, [[40.5, [31.2, 1.95, 4.4], [30.8, .45, .1], 40], [42.6, [31.2, 1.9, 4.2], [30.8, .45, .1], 40]]);
+  } else if (t < 48.7) { // S10 skis, bicycle handlebar, moped throttle cable
+    shedLight(t); setSM(SM, S(.1, 0, -.1), .45); buildState(SM, t);
+    const lk = t < 44.5 ? L(SM, 0, .1, 1.2) : L(SM, 0, 1.08, .14);
+    stand(L(SM, -.85, 0, .0), .45 + Math.PI / 2, t, { lean: .1, brow: .6 }); lookAt(MK, lk, .9);
+    if (t > 45.0) { const q = SM.getWorldQuaternion(new THREE.Quaternion()); handTo(MK, 1, L(SM, -.27, 1.08, .14), gripQuat(V(1, 0, 0).applyQuaternion(q), V(0, -1, -.3).applyQuaternion(q)), V(.5, -.5, -.6)); }
+    tag('ЛЫЖИ', L(SM, -.36, .06, 1.35), wt('две'), 48.6, -1);
+    tag('РУЛЬ ОТ ВЕЛИКА', L(SM, .27, 1.08, .14), wt('руль'), 48.6, 1);
+    tag('ТРОСИК ОТ МОПЕДА', L(SM, .28, .9, .32), wt('тросик'), 48.6, 1);
+    cam = camKeys(t, [[42.6, [31.9, 1.6, 3.6], [30.5, .45, .9], 38], [45.6, [32.0, 2.0, 4.3], [30.2, .8, .4], 40], [48.7, [31.9, 2.05, 4.6], [30.2, .8, .4], 40]]);
+  } else if (t < 51.4) { // S11 deep snow: the narrow belt sinks
+    streetLight(-12); deep.visible = true; SM.visible = false; SMn.visible = true;
+    const sink = ease(t, 49.1, 50.6), x = -13 + .9 * ease(t, 48.7, 50.4);
+    setSM(SMn, V(x, .5 - .38 * sink, RIDE_Z), Math.PI / 2); SMn.rotation.x = 0; SMn.rotateOnAxis(V(1, 0, 0), -.08 * sink); SMn.updateMatrixWorld(true);
+    SMn.userData.drive((t - 48.7) * 2.5); shake(SMn, t, .006); seated(SMn, t, { brow: -.6 * sink + .5, mouth: .3 * sink, lean: .3 });
+    puffs.emit(L(SMn, 0, .25, -1.1), V(0, 1.2, -1.2).applyQuaternion(SMn.quaternion), t, 30, .6, .2, .8, 5, .7, 0xf0f4ff, 2.4); exhaust(SMn, t, 8, .4);
+    tag('ПРОВАЛИВАЕТСЯ', L(SMn, 0, .35, -.6), wt('проваливается'), 51.3, -1);
+    cam = camKeys(t, [[48.7, [-9.8, 2.0, RIDE_Z + 6.4], [-12.6, .7, RIDE_Z], 38], [51.4, [-9.7, 1.9, RIDE_Z + 6.0], [-12.4, .6, RIDE_Z], 38]]);
+  } else if (t < 54.9) { // S12 wider belt: 40 cm
+    shedLight(t); setSM(SM, S(.2, 0, .1), Math.PI + .5); buildState(SM, t);
+    F.dims.push(['40 СМ', L(SM, -.2, .02, -1.3), L(SM, .2, .02, -1.3), wt('сорок') - .4, 54.8]);
+    tag('ЛЕНТА ШИРЕ', L(SM, .0, .2, -1.15), wt('шире') - .2, 54.8, 1);
+    cam = camLocal(SM, t, [[51.4, [.9, 1.3, -3.4], [0, .3, -.8], 36], [54.9, [.8, 1.15, -3.0], [0, .3, -.8], 36]]);
+  } else if (t < 57.9) { // S13 the wide belt stays on top; pressure arrows
+    streetLight(-10); deep.visible = true; const x = -13 + 1.6 * (t - 54.9);
+    setSM(SM, V(x, .5, RIDE_Z), Math.PI / 2); SM.userData.drive((t - 54.9) * 1.6); shake(SM, t, .004); seated(SM, t, { brow: .9, mouth: .05 });
+    spray(SM, t, .55); exhaust(SM, t, 8, .35);
+    const op = ease(t, 55.3, 55.7); arrows.forEach((a, i) => { a.position.copy(L(SM, -.34, .62, -.25 - i * .38)); a.scale.setScalar(.5); arrowOpacity(a, op); });
+    tag('ДАВЛЕНИЕ МЕНЬШЕ', L(SM, -.2, .5, -.9), wt('давление'), 57.8, -1);
+    cam = camKeys(t, [[54.9, [x + 3.6, 2.0, RIDE_Z + 5.6], [x - .3, .9, RIDE_Z], 38], [57.9, [x + 3.4, 2.0, RIDE_Z + 5.3], [x - .3, .9, RIDE_Z], 38]]);
+  } else if (t < 61.4) { // S14 motorcycle headlight clicks on
+    const x = -4; streetLight(x); setSM(SM, V(x, 0, RIDE_Z), Math.PI / 2); shake(SM, t, .003); exhaust(SM, t, 8, .35);
+    const on = t > wt('фара') + .15 ? (t < wt('фара') + .35 ? .4 : 1) : 0;
+    SM.userData.spot.intensity = 40 * on; SM.userData.headlight.userData.glass.material.emissiveIntensity = 3 * on; seated(SM, t, { brow: .6 + .3 * on, mouth: .05 + .25 * on });
+    tag('ФАРА ОТ МОТОЦИКЛА', L(SM, .0, .9, .95), wt('фара') + .1, 61.3, 1);
+    cam = camKeys(t, [[57.9, [x + 4.6, 1.3, RIDE_Z + 3.4], [x, .9, RIDE_Z], 38], [61.4, [x + 4.3, 1.3, RIDE_Z + 3.1], [x, .9, RIDE_Z], 38]]);
+  } else if (t < 69.0 + 5.4) { // S15–S17 ride → no brakes → through the banya door
+    const TI = 69.0, XI = BX - BAN.userData.Wx / 2 - 2.1 + .3;
+    const x = t < TI ? XI - 3.2 * (TI - t) : XI + .35 * easeOut((t - TI) / .25);
+    streetLight(Math.min(x, XI)); setSM(SM, V(x, 0, RIDE_Z), Math.PI / 2); SM.userData.drive(3.2 * (Math.min(t, TI) - 61.4));
+    SM.userData.spot.intensity = 40; SM.userData.headlight.userData.glass.material.emissiveIntensity = 3;
+    const hit = t >= TI, jolt = hit ? Math.exp(-(t - TI) * 6) : 0;
+    if (!hit) { SM.userData.steer(Math.sin(t * 1.3) * .08); spray(SM, t); shake(SM, t, .004); exhaust(SM, t, 6, .3); }
+    const panic = t > 66.3;
+    seated(SM, t, panic ? { brow: -.8, mouth: .55 + .15 * Math.sin(t * 9), lean: .15 + .3 * jolt, head: [Math.sin(t * 5) * .2 * (hit ? 0 : 1), -.1, 0] } : {});
+    // the door flies in; steam pours out; the neighbour appears in the window
+    const dk = ease(t, TI, TI + .35); BAN.userData.pivot.rotation.y = dk * 1.9; BAN.userData.pivot.position.x = -BAN.userData.Wx / 2 - .06 + dk * .6;
+    BAN.userData.pivot.visible = t < TI + .5;
+    if (t > TI - 3) { banyaL.intensity = 1.2 + (hit ? 1.5 : 0); puffs.emit(BAN.localToWorld(BAN.userData.chimney.clone()), V(-.3, 2.4, .2), t, 8, 3.0, .3, .6, 61, .4, 0xc8cee0, 2.4); }
+    if (hit) { puffs.burst(BAN.localToWorld(V(-1.4, 1.2, 0)), t, TI, 30, 1.4, .35, 2.2, 12, .7, 0xffffff, .8);
+      puffs.emit(BAN.localToWorld(V(-1.3, 1.6, -.3)), V(-.5, 1.6, -.6), t, 18, 2.4, .3, .8, 14, .35, 0xf4f4f4, 2.0); }
+    if (t > 69.4) { const u = clamp((t - 69.4) / 1.4), walking = u < 1; nbH.visible = true;
+      const a0 = V(BX + 1.8, 0, RIDE_Z + 1.95), a1 = V(BX - 1.8, 0, RIDE_Z + 1.5), np = a0.clone().lerp(a1, u); nbH.position.copy(np);
+      nbH.rotation.set(0, lerp(faceTo(a0, a1), faceTo(a1, MK.head.getWorldPosition(new THREE.Vector3())), ease(t, 70.7, 71.0)), 0); nbH.updateMatrixWorld(true);
+      const st = (t - 69.4) * 8, fist = ease(t, 70.7, 71.0);
+      pose(NB, { step: walking ? st : null, drop: walking ? Math.abs(Math.sin(st)) * .02 - .02 : 0, lean: .08, blink: blinkAt(t + 1), brow: -.9, mouth: .45 + .2 * Math.sin(t * 7),
+        arms: [[.25, .25, -1.6, 0], [walking ? -Math.sin(st) * .4 : -2.3 * fist + Math.sin(t * 14) * .15 * fist, .2 + .3 * fist, -.4 - .6 * fist, 0]], grip: [.9, .95] });
+      if (!walking) { const f = V(0, 0, 1).applyQuaternion(nbH.quaternion); footTo(NB, 0, nbH.localToWorld(V(-.13, .09, .02)), f); footTo(NB, 1, nbH.localToWorld(V(.13, .09, .02)), f); }
+      lookAt(NB, MK.head.getWorldPosition(new THREE.Vector3()), .7); }
+        if (t < 66.3) { F.stamp = true;
+      cam = [V(x + 5.6, 2.3, RIDE_Z + 4.0), V(x - .1, .8, RIDE_Z), 40]; }
+    else if (t < 68.5) { tag('ТОРМОЗА НЕТ', L(SM, -.35, .48, .2), wt('тормоз') + .1, 68.4, -1);
+      cam = [V(x + 3.4, 1.35, RIDE_Z + 1.9), V(x, 1.15, RIDE_Z), 38]; }
+    else if (t < 71.2) { const sh = hit ? Math.sin(t * 70) * .05 * Math.exp(-(t - TI) * 5) : 0;
+      cam = camKeys(t, [[68.5, [BX - 3.0, 2.3, RIDE_Z + 8.6], [BX - 2.3, 1.1, RIDE_Z + .4], 40], [71.2, [BX - 3.0, 2.2, RIDE_Z + 8.2], [BX - 2.3, 1.1, RIDE_Z + .4], 40]]); cam[0].y += sh; cam[1].y += sh; }
+    else cam = camKeys(t, [[71.2, [BX - 3.4, 1.7, RIDE_Z + 5.8], [BX - 2.5, 1.2, RIDE_Z + .5], 40], [74.4, [BX - 3.6, 2.2, RIDE_Z + 8.2], [BX - 2.5, 1.2, RIDE_Z + .5], 40]]);
+  }
+  return cam;
+}
+
+window.frame = (t) => {
+  // per-frame resets
+  puffs.reset(); sparks.reset(); WD.snowAt(t);
+  for (const X of [SM, SMn]) { X.visible = true; X.position.set(0, -50, 0); X.rotation.set(0, 0, 0); X.userData.spot.intensity = 0; X.userData.headlight.userData.glass.material.emissiveIntensity = 0;
+    PARTS.forEach(p => { const g = X.userData.parts[p]; g.visible = true; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); });
+    X.userData.track.userData.cleats.forEach(c => { c.visible = true; c.scale.setScalar(1); }); X.userData.drive(0); X.userData.steer(0); X.userData.druzhba.position.copy(X.userData.D0); }
+  SMn.visible = false;
+  const saw = SHD.userData.benchSaw; saw.userData.bar.position.set(.12, .09, .17); saw.userData.bar.rotation.set(0, 0, 0); saw.userData.loop.visible = true;
+  if (holder.parent !== scene) scene.add(holder); holder.scale.setScalar(1); holder.rotation.set(0, 0, 0); MK.root.visible = true;
+  bulbL.intensity = 0; shedFill.intensity = 0; weldL.intensity = 0; banyaL.intensity = 0; electrode.visible = false; deep.visible = false; nbH.visible = false;
+  arrows.forEach(a => arrowOpacity(a, 0)); FB.visible = false; BAN.userData.pivot.rotation.set(0, 0, 0); BAN.userData.pivot.position.x = -BAN.userData.Wx / 2 - .06; BAN.userData.pivot.visible = true;
+  let [p, l, f] = shot(t); if (window.CAMOVR) [p, l, f] = [V(...window.CAMOVR[0]), V(...window.CAMOVR[1]), window.CAMOVR[2]];
+  camera.position.copy(p); camera.lookAt(l); camFill.intensity = F.fill === true ? .9 : (F.fill || 0); camFill.position.copy(p).lerp(l, .35).add(V(0, .4, 0)); camera.fov = f; camera.updateProjectionMatrix(); bokeh.uniforms.focus.value = p.distanceTo(l);
+  scene.updateMatrixWorld(true); composer.render(); ctx.drawImage(renderer.domElement, 0, 0);
+  const SP = (q) => { const v = q.clone().project(camera); return v.z > 1 ? [NaN, NaN] : [(v.x * .5 + .5) * W, (-v.y * .5 + .5) * H]; };
+  for (const [txt, q, a, b, side] of F.tags) { const [x, y] = SP(q); drawTag(ctx, txt, x, y, t, a, b, side); }
+  for (const [lab, a, b, t0, t1] of F.dims) { const [x0, y0] = SP(a), [x1, y1] = SP(b); drawDim(ctx, lab, x0, y0, x1, y1, t, t0, t1); }
+  if (F.card) drawCard(ctx, t, ...F.card);
+  if (F.stamp) drawStamp(ctx, t, 61.5, 66.2);
+  if (!window.NOSUBS) drawSubs(ctx, chunks, t);
+  return out.toDataURL('image/jpeg', .9);
+};
+window.DBG = () => ({ MK, NB, SM, SMn, SHD, BAN, camera, scene });
+</script></body></html>

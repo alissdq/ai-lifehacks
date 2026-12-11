@@ -88,13 +88,14 @@ const wrinkles = canvasTex(256, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.st
 export function makeMikh(o = {}) {
   const jc = o.jacket || '#3e5a8c';
   const skin = new THREE.MeshStandardMaterial({ color: 0xeebfa0, roughness: .55 });
-  const vat = new THREE.MeshStandardMaterial({ map: vatnikTex(jc), roughness: .92 });
-  const vatR = new THREE.MeshStandardMaterial({ map: ringTex(jc), roughness: .92 });
-  const vatDark = new THREE.MeshStandardMaterial({ color: new THREE.Color(jc).multiplyScalar(.62), roughness: .9 });
+  const bareM = o.bare ? new THREE.MeshStandardMaterial({ color: 0xe9b89a, roughness: .6 }) : null;   // bare skin (neighbour from the banya)
+  const vat = bareM || new THREE.MeshStandardMaterial({ map: vatnikTex(jc), roughness: .92 });
+  const vatR = bareM || new THREE.MeshStandardMaterial({ map: ringTex(jc), roughness: .92 });
+  const vatDark = bareM || new THREE.MeshStandardMaterial({ color: new THREE.Color(jc).multiplyScalar(.62), roughness: .9 });
   const pants = new THREE.MeshStandardMaterial({ map: noiseTex('#2a3050', 2500, .05), roughness: .75 });
   const stripeM = M(0xf2f2ee, { roughness: .6 });
   const boot = new THREE.MeshStandardMaterial({ map: leather, roughness: .38, metalness: 0 });
-  const glove = new THREE.MeshStandardMaterial({ map: knit, roughness: 1 });
+  const glove = o.bare ? skin : new THREE.MeshStandardMaterial({ map: knit, roughness: 1 });
   const white = M(0xf2f0ea, { roughness: .75 }), black = new THREE.MeshStandardMaterial({ color: 0x0c0c0f, roughness: .12 }), browM = M(0x707072, { roughness: .8 });
   const capM = new THREE.MeshStandardMaterial({ map: tweed, roughness: .95 }), btnM = M(0x101012, { roughness: .3 });
   const root = new THREE.Group();
