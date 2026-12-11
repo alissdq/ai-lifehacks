@@ -235,18 +235,18 @@ function shot(t) {
     cam = camLocal(SM, t, [[17.3, [2.2, .8, .7], [.3, .55, .35], 30], [19.8, [1.9, .75, .55], [.35, .5, .3], 30], [20.2, [2.6, .75, .3], [.35, .32, .3], 34], [27.7, [2.5, .72, .3], [.35, .32, .3], 34]]);
   } else if (t < 31.6) { // S6 the conveyor belt off the roll: he pulls it out and cuts it
     shedLight(t); setSM(SM, S(.2, 0, -.2), -1.25); buildState(SM, t);
-    const roll = SHD.userData.beltRoll; stand(S(-1.1, 0, .45), -Math.PI / 2 - .25, t, { lean: .4, brow: .7, grip: [.9, .9] });
+    const roll = SHD.userData.beltRoll; stand(S(-1.1, 0, .45), -Math.PI / 2 + .35, t, { lean: .4, brow: .7, grip: [.9, .9] });
     roll.updateMatrixWorld(true); for (const i of [0, 1]) handTo(MK, i, roll.localToWorld(V(.07, .58, (i ? -1 : 1) * .14)), null, V(MK.arms[i].s * .6, -.5, -.2));
     lookAt(MK, roll.localToWorld(V(0, .4, 0)), .9);
     tag('ЛЕНТА ТРАНСПОРТЁРА', roll.localToWorld(V(0, .6, 0)), wt('ленту') - .1, 31.5, 1);
-    cam = camKeys(t, [[27.7, [29.0, 1.9, 4.9], [28.6, .85, .3], 40], [31.6, [29.0, 1.85, 4.5], [28.6, .8, .3], 40]]);
+    cam = camKeys(t, [[27.7, [28.1, 2.2, 5.6], [28.5, .7, .3], 40], [31.6, [28.1, 2.1, 5.2], [28.5, .7, .3], 40]]);
   } else if (t < 36.0) { // S7 the cut belt on the floor: wooden cleats screwed on one by one
     shedLight(t); setSM(SM, S(.2, 0, -.6), -1.25); buildState(SM, 29.9); FB.visible = true; FB.position.copy(S(.0, 0, 1.0)); FB.rotation.set(0, 0, 0); FB.updateMatrixWorld(true);
     const cl = FB.userData.cleats, prog = clamp((t - 31.7) / 3.9) * cl.length, n = Math.floor(prog) + 1;
-    cl.forEach((c, i) => { c.visible = i < n; c.position.y = .034 + (i === n - 1 ? .12 * (1 - easeOut((prog % 1) / .35)) : 0); });
-    const cur = cl[Math.min(n - 1, cl.length - 1)], cp = FB.localToWorld(cur.position.clone().setY(.06));
-    const mp = FB.localToWorld(V(cur.position.x + .1, 0, -.62)); squat(mp, 0, t, { lean: .5, brow: .8, head: [0, .3, 0] });
-    handTo(MK, 0, FB.localToWorld(V(cur.position.x - .02, .06, -.18)), null, V(-.6, -.5, 0)); handTo(MK, 1, cp.clone().add(V(.02, .08 + Math.abs(Math.sin(t * 9)) * .02, .1)), null, V(.6, -.5, 0)); lookAt(MK, cp, .9);
+    cl.forEach((c0, i) => { const c = cl[cl.length - 1 - i]; c.visible = i < n; c.position.y = .034 + (i === n - 1 ? .12 * (1 - easeOut((prog % 1) / .35)) : 0); });
+    const cur = cl[cl.length - 1 - Math.min(n - 1, cl.length - 1)], cp = FB.localToWorld(cur.position.clone().setY(.06));
+    const mp = FB.localToWorld(V(cur.position.x + .62, 0, -.05)); squat(mp, -Math.PI / 2, t, { lean: .55, brow: .8, head: [0, .2, 0] });
+    handTo(MK, 0, FB.localToWorld(V(cur.position.x + .02, .06, .17)), null, V(0, -.5, .6)); handTo(MK, 1, cp.clone().add(V(.02, .08 + Math.abs(Math.sin(t * 9)) * .02, -.12)), null, V(0, -.5, -.6)); lookAt(MK, cp, .9);
     tag('ДЕРЕВЯННЫЕ БРУСКИ', FB.localToWorld(V(-.9, .06, .2)), wt('прикручивает'), wt('цеплялись') - .05, -1);
     tag('ЦЕПЛЯЮТСЯ ЗА СНЕГ', FB.localToWorld(V(.5, .06, .25)), wt('цеплялись'), 35.9, 1);
     cam = camKeys(t, [[31.6, [30.6, 2.7, 4.5], [30.0, .3, .6], 40], [36.0, [30.6, 2.6, 4.3], [30.0, .3, .6], 40]]);
