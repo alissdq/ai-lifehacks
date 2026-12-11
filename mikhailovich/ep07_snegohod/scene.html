@@ -197,6 +197,7 @@ function shot(t) {
     tag('БЕЗ ГУСЕНИЦЫ', L(SM, -.1, .15, -.4), wt('без') - .1, 7.2, -1);
     cam = camKeys(t, [[4.2, [1.6, 1.9, 9.2], [2.4, .8, 3.2], 38], [7.3, [1.7, 1.8, 8.6], [2.4, .8, 3.2], 38]]);
   } else if (t < 10.3) { // S2 shed bench: takes the bar off the old «Дружба»
+    F.wide = 1.12;
     shedLight(t); setSM(SM, S(.1, 0, -.1), .45); buildState(SM, t);
     const saw = SHD.userData.benchSaw, bar = saw.userData.bar, u = ease(t, 8.3, 9.3);
     bar.position.set(.12 + .05 * u, .09 - .05 * u, .17 + .45 * u); bar.rotation.set(0, 0, -u * Math.PI / 2 * .9); saw.userData.loop.visible = t < 9.6;
@@ -206,6 +207,7 @@ function shot(t) {
     tag('«ДРУЖБА»', saw.localToWorld(V(0, .25, 0)), wt('дружбы') - .2, 10.2, 1);
     cam = camKeys(t, [[7.3, [27.95, 2.1, 3.6], [29.45, 1.0, -1.2], 38], [10.3, [28.1, 2.05, 3.2], [29.45, 1.0, -1.2], 36]]);
   } else if (t < 12.9) { // S3 the engine goes on the pipe frame; he welds it, sparks
+    F.wide = 1.25;
     shedLight(t); setSM(SM, S(.1, 0, -.1), .45); buildState(SM, t);
     const wp = L(SM, .3, .44, .18);
     squat(L(SM, 1.0, 0, .1), -Math.PI / 2 + .45, t, { lean: .5, brow: .9, head: [0, .3, 0] });
@@ -234,6 +236,7 @@ function shot(t) {
     if (t >= 24.9) F.card = [24.95, 27.6];
     cam = camLocal(SM, t, [[17.3, [2.2, .8, .7], [.3, .55, .35], 30], [19.8, [1.9, .75, .55], [.35, .5, .3], 30], [20.2, [2.6, .75, .3], [.35, .32, .3], 34], [27.7, [2.5, .72, .3], [.35, .32, .3], 34]]);
   } else if (t < 31.6) { // S6 the conveyor belt off the roll: he pulls it out and cuts it
+    F.wide = 1.12;
     shedLight(t); setSM(SM, S(.2, 0, -.2), -1.25); buildState(SM, t);
     const roll = SHD.userData.beltRoll; stand(S(-1.1, 0, .45), -Math.PI / 2 + .35, t, { lean: .4, brow: .7, grip: [.9, .9] });
     roll.updateMatrixWorld(true); for (const i of [0, 1]) handTo(MK, i, roll.localToWorld(V(.07, .58, (i ? -1 : 1) * .14)), null, V(MK.arms[i].s * .6, -.5, -.2));
@@ -241,6 +244,7 @@ function shot(t) {
     tag('ЛЕНТА ТРАНСПОРТЁРА', roll.localToWorld(V(0, .6, 0)), wt('ленту') - .1, 31.5, 1);
     cam = camKeys(t, [[27.7, [28.1, 2.2, 5.6], [28.5, .7, .3], 40], [31.6, [28.1, 2.1, 5.2], [28.5, .7, .3], 40]]);
   } else if (t < 36.0) { // S7 the cut belt on the floor: wooden cleats screwed on one by one
+    F.wide = 1.25;
     shedLight(t); setSM(SM, S(.2, 0, -.6), -1.25); buildState(SM, 29.9); FB.visible = true; FB.position.copy(S(.0, 0, 1.0)); FB.rotation.set(0, 0, 0); FB.updateMatrixWorld(true);
     const cl = FB.userData.cleats, prog = clamp((t - 31.7) / 3.9) * cl.length, n = Math.floor(prog) + 1;
     cl.forEach((c0, i) => { const c = cl[cl.length - 1 - i]; c.visible = i < n; c.position.y = .034 + (i === n - 1 ? .12 * (1 - easeOut((prog % 1) / .35)) : 0); });
@@ -269,12 +273,13 @@ function shot(t) {
   } else if (t < 42.6) { // S9 wheelbarrow rollers + tension bolt
     shedLight(t); F.fill = 2.0; setSM(SM, S(.2, 0, -.2), -1.25); buildState(SM, t);
     tag('КАТКИ ОТ ТАЧКИ', L(SM, .2, .12, -.55), wt('катки'), 40.5, -1);
-    if (t > 40.5) { setSM(SM, S(-.6, 0, -.3), -Math.PI / 2); const mp = L(SM, .4, 0, -1.65); mp.y = 0; squat(mp, faceTo(mp, L(SM, .3, 0, -.85)), t, { lean: .4, brow: .8, head: [0, .25, 0] });
+    if (t > 40.5) { F.wide = 1.3; setSM(SM, S(-.6, 0, -.3), -Math.PI / 2); const mp = L(SM, .4, 0, -1.65); mp.y = 0; squat(mp, faceTo(mp, L(SM, .3, 0, -.85)), t, { lean: .4, brow: .8, head: [0, .25, 0] });
       const bolt = L(SM, .3, .2, -.76); handTo(MK, 1, bolt, null, V(.5, -.5, -.4)); handTo(MK, 0, L(SM, .3, .25, -.95), null, V(-.5, -.5, -.4)); lookAt(MK, bolt, .9);
       tag('НАТЯЖНОЙ БОЛТ', L(SM, .3, .2, -.85), wt('натягивает'), 42.5, 1); }
     cam = t < 40.5 ? camLocal(SM, t, [[38.5, [2.2, .55, -.3], [0, .13, -.35], 38], [40.5, [2.2, .5, -.1], [0, .13, -.35], 38]])
       : camKeys(t, [[40.5, [31.2, 1.95, 4.4], [30.8, .45, .1], 40], [42.6, [31.2, 1.9, 4.2], [30.8, .45, .1], 40]]);
   } else if (t < 48.7) { // S10 skis, bicycle handlebar, moped throttle cable
+    F.wide = 1.2;
     shedLight(t); setSM(SM, S(.1, 0, -.1), .45); buildState(SM, t);
     const lk = t < 44.5 ? L(SM, 0, .1, 1.2) : L(SM, 0, 1.08, .14);
     stand(L(SM, -.85, 0, .0), .45 + Math.PI / 2, t, { lean: .1, brow: .6 }); lookAt(MK, lk, .9);
@@ -354,7 +359,9 @@ window.frame = (t) => {
   if (holder.parent !== scene) scene.add(holder); holder.scale.setScalar(1); holder.rotation.set(0, 0, 0); MK.root.visible = true;
   bulbL.intensity = 0; shedFill.intensity = 0; weldL.intensity = 0; banyaL.intensity = 0; electrode.visible = false; deep.visible = false; nbH.visible = false;
   arrows.forEach(a => arrowOpacity(a, 0)); FB.visible = false; BAN.userData.pivot.rotation.set(0, 0, 0); BAN.userData.pivot.position.x = -BAN.userData.Wx / 2 - .06; BAN.userData.pivot.visible = true;
-  let [p, l, f] = shot(t); if (window.CAMOVR) [p, l, f] = [V(...window.CAMOVR[0]), V(...window.CAMOVR[1]), window.CAMOVR[2]];
+  let [p, l, f] = shot(t);
+  if (F.wide) { const k = F.wide; p = l.clone().add(p.clone().sub(l).multiplyScalar(k)); f = Math.min(f * 1.2, 50);   // shed shots: step back, wider lens
+    p.x = clamp(p.x, SHED_P.x - 2.05, SHED_P.x + 2.05); p.z = Math.min(p.z, SHED_P.z + 6.0); p.y = Math.min(p.y, 2.5); } if (window.CAMOVR) [p, l, f] = [V(...window.CAMOVR[0]), V(...window.CAMOVR[1]), window.CAMOVR[2]];
   camera.position.copy(p); camera.lookAt(l); camFill.intensity = F.fill === true ? .9 : (F.fill || 0); camFill.position.copy(p).lerp(l, .35).add(V(0, .4, 0)); camera.fov = f; camera.updateProjectionMatrix(); bokeh.uniforms.focus.value = p.distanceTo(l);
   scene.updateMatrixWorld(true); composer.render(); ctx.drawImage(renderer.domElement, 0, 0);
   const SP = (q) => { const v = q.clone().project(camera); return v.z > 1 ? [NaN, NaN] : [(v.x * .5 + .5) * W, (-v.y * .5 + .5) * H]; };
