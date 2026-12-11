@@ -47,7 +47,9 @@ export function makeDruzhba(withBar = true) {
   const bs = new THREE.Shape(); bs.moveTo(0, -.045); bs.lineTo(.72, -.035); bs.absarc(.72, 0, .035, -Math.PI / 2, Math.PI / 2, false); bs.lineTo(0, .045); bs.closePath();
   const bm = mesh(new THREE.ExtrudeGeometry(bs, { depth: .01, bevelEnabled: false }), M(0xb8bcc2, { metalness: .85, roughness: .3 }), 0, 0, 0, bar); bm.rotation.y = -Math.PI / 2;
   for (let i = 0; i < 34; i++) { const u = i / 34; const c = mesh(box(.02, .012, .02), dark, .005, u < .5 ? .048 : -.048, .02 + (u % .5) * 2 * .7, bar); c.userData.noOutline = true; }
-  bar.visible = withBar; hl.visible = withBar;
+  const lbl = canvasTex(256, 80, (c, w, h) => { c.fillStyle = '#d2541c'; c.fillRect(0, 0, w, h); c.fillStyle = '#f4ecd8'; c.font = 'bold 54px sans-serif'; c.textAlign = 'center'; c.fillText('ДРУЖБА', w / 2, 58); });
+  for (const s of [1, -1]) { const d = mesh(new THREE.PlaneGeometry(.22, .07), new THREE.MeshStandardMaterial({ map: lbl, roughness: .5 }), -.02 * s, .1, .1715 * s, eng); d.rotation.y = s > 0 ? 0 : Math.PI; d.userData.noOutline = true; }
+  bar.visible = withBar;
   g.userData.recoil = handle.position.clone(); g.userData.cap = cap;
   return finish(g);
 }
